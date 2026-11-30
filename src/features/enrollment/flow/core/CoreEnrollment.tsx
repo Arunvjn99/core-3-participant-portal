@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBlocker, useNavigate } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { AlertTriangle, ArrowRight, Check, FileText, Landmark, Loader2, Lock, MonitorSmartphone, Pencil, Printer, RotateCcw, RotateCw, ChevronRight } from 'lucide-react'
+import { AlertTriangle, Calculator, Check, ChevronDown, FileText, Landmark, Loader2, Lock, MonitorSmartphone, Pencil, Printer, RotateCcw, RotateCw, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { LEGAL, ROUTES } from '@/lib/constants'
 import { getAppDateLocale } from '@/lib/dateLocale'
@@ -20,7 +20,7 @@ import { GROWTH_RATES, buildQuickEnrollmentDefaults } from '../../quickEnrollmen
 import { useParticipantBasics } from '../../useParticipantBasics'
 import { PLAN_CONFIG, PLAN_LIMITS, employerMatch } from '../../agent/planConfig'
 import { checkEligibility, getPlanRules, submitEnrollment } from '../../agent/enrollmentService'
-import { blendedFee, fundColor, fundMeta, pause, round2, rowsFor, type Election } from './model'
+import { activeSources, blendedFee, byAssetClass as assetSplit, fundColor, fundMeta, pause, round2, rowsFor, rowsTotal, sourceRows, type Election, type Row, type SourceKey } from './model'
 import { AgentMark, AnimatedNumber, ConfettiField, DrawnCheck, EdgeGlow, InfoTip, ProjectionChart, Sheet, Shimmer } from './ui'
 import { AutoIncreaseEditor, ContributionEditor, InvestmentsEditor } from './editors'
 import { WebSummary } from './WebSummary'
@@ -47,6 +47,22 @@ function partChanged(kind: EditKind, a: Election, b: Election): boolean {
   return a.mode !== b.mode || a.risk !== b.risk || a.autoRebalance !== b.autoRebalance || a.sdb !== b.sdb || (b.mode === 'own' && JSON.stringify(a.ownRows) !== JSON.stringify(b.ownRows))
 }
 const EDIT_KINDS: EditKind[] = ['contribution', 'auto', 'invest']
+/** Paychecks a year to the wording for how often pay arrives */
+const PAY_FREQUENCY: Record<number, string> = { 12: 'monthly', 24: 'semimonthly', 26: 'biweekly', 52: 'weekly' }
+const SRC_LABEL: Record<SourceKey, string> = { preTax: 'src_pre', roth: 'src_roth', afterTax: 'src_after' }
+const SRC_BAR: Record<SourceKey, string> = { preTax: 'bg-blue-600', roth: 'bg-indigo-400', afterTax: 'bg-sky-400' }
+const toAlloc = (rows: Row[]) => Object.fromEntries(rows.map((r) => [r.ticker, r.pct]))
+/** Each source's mix for the record; the plan keeps pre-tax (or the first source) as its main mix, and Roth when it differs */
+function allocationsFor(e: Election) {
+  const active = activeSources(e)
+  const main = sourceRows(e, active.includes('preTax') ? 'preTax' : (active[0] ?? 'preTax'))
+  const roth = sourceRows(e, 'roth')
+  return {
+    allocation: toAlloc(main),
+    allocationRoth: active.includes('roth') && JSON.stringify(roth) !== JSON.stringify(main) ? toAlloc(roth) : undefined,
+    bySource: Object.fromEntries(active.map((k) => [k, toAlloc(sourceRows(e, k))])) as Partial<Record<SourceKey, Record<string, number>>>,
+  }
+}
 
 const WORK_STEPS = 6
 const SUBMIT_STEPS = 3
@@ -135,7 +151,7 @@ export default function CoreEnrollment() {
     // The plan's own portfolio until the participant asks to match a risk level
     mode: 'plan_selected',
     risk: 'balanced',
-    ownRows: [],
+    ownRows: { preTax: [], roth: [], afterTax: [] },
     autoRebalance: false,
     sdb: false,
   })
@@ -150,8 +166,28 @@ export default function CoreEnrollment() {
   /** Set just before leaving on purpose (to the step-by-step flow), so the discard prompt doesn't stop it */
   const leaving = useRef(false)
   const [showFunds, setShowFunds] = useState(false)
+  /** The projection's breakdown: a popover over the chart, so the card's layout never moves */
+  const [showCalc, setShowCalc] = useState(false)
+  const calcRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!showCalc) return
+    const onDown = (e: PointerEvent) => {
+      if (!calcRef.current?.contains(e.target as Node)) setShowCalc(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowCalc(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [showCalc])
   /** The risk questionnaire is running inside the investments panel: its Cancel and Done step aside */
   const [investQuiz, setInvestQuiz] = useState(false)
+  /** The contribution panel's split doesn't add up to 100% yet: Done waits */
+  const [splitPending, setSplitPending] = useState(false)
   /** Warns before leaving the confirmation without naming a beneficiary */
   const [beneWarn, setBeneWarn] = useState(false)
   const beneRef = useDialogA11y<HTMLDivElement>(beneWarn, () => setBeneWarn(false))
@@ -214,6 +250,25 @@ export default function CoreEnrollment() {
     return out
   }
 
+  /** Where the projected balance comes from: today's savings, what you and your employer put in, and growth on top */
+  const projectParts = (e: Election) => {
+    const growth = GROWTH_RATES[e.risk]
+    const raises = autoRaises(e, years)
+    let balance = savings
+    let you = 0
+    let employerIn = 0
+    for (let y = 0; y < years; y++) {
+      const r = y === 0 || raises.length === 0 ? { preTax: e.preTax, roth: e.roth } : raises[Math.min(y, raises.length) - 1]
+      const deferralRate = r.preTax + r.roth
+      const mine = (salary * (deferralRate + e.afterTax)) / 100
+      const theirs = employerMatch(salary, deferralRate)
+      you += mine
+      employerIn += theirs
+      balance = (balance + mine + theirs) * (1 + growth)
+    }
+    return { start: savings, you, employer: employerIn, growth: balance - savings - you - employerIn, total: balance }
+  }
+
   // Derived, for any election
   const facts = (e: Election) => {
     const rows = rowsFor(e)
@@ -225,18 +280,22 @@ export default function CoreEnrollment() {
       // After-tax savings aren't matched
       match: employerMatch(salary, round2(e.preTax + e.roth)),
       fee: blendedFee(rows),
-      rowsTotal: rows.reduce((s, r) => s + r.pct, 0),
       projected: projectPath(e)[years],
       tax: e.preTax > 0 && e.roth > 0 ? t('enrollment.core.tax_mix', { pre: e.preTax, roth: e.roth }) : e.roth > 0 ? t('enrollment.core.tax_roth') : t('enrollment.core.tax_pre'),
       invest: e.mode === 'plan_selected' ? t('enrollment.core.inv_plan') : e.mode === 'own' ? t('enrollment.core.inv_own') : t(`enrollment.core.style_${STYLE_FOR_RISK[e.risk]}`),
     }
   }
   const f = facts(election)
-  const funds = f.rows.slice(0, 5)
+  const parts = projectParts(election)
+  /** Each source is invested in its own funds; a fund keeps one colour wherever it appears */
+  const fundGroups = activeSources(election).map((k) => ({ key: k, label: t(`enrollment.core.${SRC_LABEL[k]}`), bar: SRC_BAR[k], pct: election[k], rows: sourceRows(election, k) }))
+  const tickers = [...new Set(fundGroups.flatMap((g) => g.rows.map((r) => r.ticker)))]
+  const tickerColor = (ticker: string, dark = false) => fundColor(tickers.indexOf(ticker), dark)
+  const badGroup = fundGroups.find((g) => rowsTotal(g.rows) !== 100)
   const cap = PLAN_CONFIG.match.capPercent
   const fullMatch = employerMatch(salary, cap)
   const rateError = f.total < PLAN_LIMITS.rate[0] || f.total > PLAN_LIMITS.rate[1]
-  const fundsError = f.rowsTotal !== 100
+  const fundsError = !!badGroup
   const canApprove = consent && !rateError && !fundsError && stage === 'review'
   const nextAuto = nextIncreaseDate(election.auto.cycle, now, now)
   const deferral = round2(election.preTax + election.roth)
@@ -306,7 +365,7 @@ export default function CoreEnrollment() {
     const facts_ = facts(e)
     const total = facts_.total
     const share = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0)
-    const allocation = Object.fromEntries(facts_.rows.map((r) => [r.ticker, r.pct]))
+    const { allocation } = allocationsFor(e)
     const { mergeDraftSection } = useEnrollmentDraftStore.getState()
     const planType = e.roth > e.preTax ? 'roth' : 'traditional'
     mergeDraftSection('plan', { type: planType, planId: planType, planName: planType === 'roth' ? 'Roth 401(k)' : 'Traditional 401(k)' })
@@ -398,7 +457,7 @@ export default function CoreEnrollment() {
     setSubmitSteps(['active', 'pending', 'pending'])
     const total = f.total
     const share = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0)
-    const allocation = Object.fromEntries(f.rows.map((r) => [r.ticker, r.pct]))
+    const { allocation, allocationRoth, bySource } = allocationsFor(election)
     await wait(450)
     markSubmit(0, 'done')
     markSubmit(1, 'active')
@@ -411,6 +470,7 @@ export default function CoreEnrollment() {
         afterTaxPercent: share(election.afterTax),
         autoIncrease: { enabled: election.auto.enabled, amount: election.auto.amount.preTax, max: election.auto.cap.preTax },
         allocation,
+        allocationBySource: bySource,
         consented: consent,
       })
       markSubmit(1, 'done')
@@ -435,6 +495,7 @@ export default function CoreEnrollment() {
         sdbOptedIn: election.sdb,
         risk: election.risk,
         allocation,
+        allocationRoth,
       })
       const saved = await saveCompleteEnrollment()
       if (!saved.ok) console.warn('[CoreEnrollment] Save failed, continuing with the local record:', saved.error)
@@ -532,13 +593,6 @@ export default function CoreEnrollment() {
     const first = nextAuto.getFullYear()
     return autoRaises(election, 12).map((r, i) => ({ year: first + i, rate: round2(r.preTax + r.roth + election.afterTax) }))
   })()
-  const byAssetClass = Object.entries(
-    f.rows.reduce<Record<string, number>>((acc, r) => {
-      const cls = fundMeta(r.ticker)?.assetClass ?? r.ticker
-      acc[cls] = (acc[cls] ?? 0) + r.pct
-      return acc
-    }, {}),
-  ).sort((x, y) => y[1] - x[1])
   // Ruled tables, as on a printed form
   const sumTable = 'w-full border-collapse text-left text-[12px]'
   const sumTh = 'border border-slate-300 bg-slate-50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500'
@@ -687,69 +741,77 @@ export default function CoreEnrollment() {
               </>,
             )}
             {sumNote(t('enrollment.core.invest_tip'))}
-            {/* The split across funds: one thin bar, then the funds named with their colours, so nothing relies on colour alone */}
-            <div className="border-x border-b border-slate-300 px-3 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">{t('enrollment.core.sum_allocation')}</p>
-              <div className="mt-2 flex h-3 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label={`${t('enrollment.core.sum_allocation')}: ${f.rows.map((r) => `${fundMeta(r.ticker)?.name ?? r.ticker} ${r.pct}%`).join(', ')}`}>
-                {f.rows.filter((r) => r.pct > 0).map((r) => (
-                  <span
-                    key={r.ticker}
-                    data-print-fill
-                    title={`${fundMeta(r.ticker)?.name ?? r.ticker}: ${r.pct}%`}
-                    className="h-full first:rounded-l-full last:rounded-r-full"
-                    style={{ width: `${r.pct}%`, backgroundColor: fundColor(f.rows.indexOf(r)), minWidth: 4 }}
-                    aria-hidden
-                  />
-                ))}
-              </div>
-            </div>
-            <table className={sumTable}>
-              <caption className="sr-only">{t('enrollment.core.ed.funds')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className={sumTh}>{t('enrollment.core.ed.funds')}</th>
-                  <th scope="col" className={cn(sumTh, 'text-right')}>%</th>
-                  <th scope="col" className={cn(sumTh, 'text-right')}>{t('enrollment.core.sum_per_month_all')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {f.rows.map((r, i) => {
-                  const meta = fundMeta(r.ticker)
-                  return (
-                    <tr key={r.ticker}>
-                      <th scope="row" className={cn(sumTd, 'font-normal')}>
-                        <span className="flex items-start gap-2">
-                          <span data-print-fill className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: fundColor(i) }} aria-hidden />
-                          <span className="min-w-0">
-                            <span className="block font-semibold">{meta?.name ?? r.ticker}</span>
-                            <span className="block text-[11px] text-slate-600">{`${r.ticker}${meta ? ` · ${meta.assetClass}` : ''}`}</span>
-                          </span>
-                        </span>
-                      </th>
-                      <td className={cn(sumTd, 'text-right align-top font-semibold')}>{`${r.pct}%`}</td>
-                      <td className={cn(sumTd, 'text-right align-top')}>{money(((monthlyIn + f.match / 12) * r.pct) / 100)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-            <table className={cn(sumTable, 'mt-2')}>
-              <caption className="sr-only">{t('enrollment.core.sum_by_type')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className={sumTh}>{t('enrollment.core.sum_by_type')}</th>
-                  <th scope="col" className={cn(sumTh, 'text-right')}>%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {byAssetClass.map(([cls, pct]) => (
-                  <tr key={cls}>
-                    <th scope="row" className={cn(sumTd, 'font-semibold')}>{cls}</th>
-                    <td className={cn(sumTd, 'text-right')}>{`${pct}%`}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {/* Each source on its own: its split as one thin bar, its funds named with their colours, then its types */}
+            {fundGroups.map((g, gi) => {
+              const monthly = (salary * g.pct) / 100 / 12
+              const title = fundGroups.length > 1 ? t('enrollment.core.sum_allocation_for', { source: g.label }) : t('enrollment.core.sum_allocation')
+              return (
+                <Fragment key={g.key}>
+                  <div className={cn('border-x border-b border-slate-300 px-3 py-3', gi > 0 && 'mt-3 border-t')}>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">{title}</p>
+                    <div className="mt-2 flex h-3 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label={`${title}: ${g.rows.map((r) => `${fundMeta(r.ticker)?.name ?? r.ticker} ${r.pct}%`).join(', ')}`}>
+                      {g.rows.filter((r) => r.pct > 0).map((r) => (
+                        <span
+                          key={r.ticker}
+                          data-print-fill
+                          title={`${fundMeta(r.ticker)?.name ?? r.ticker}: ${r.pct}%`}
+                          className="h-full first:rounded-l-full last:rounded-r-full"
+                          style={{ width: `${r.pct}%`, backgroundColor: tickerColor(r.ticker), minWidth: 4 }}
+                          aria-hidden
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <table className={sumTable}>
+                    <caption className="sr-only">{`${g.label}: ${t('enrollment.core.ed.funds')}`}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" className={sumTh}>{t('enrollment.core.ed.funds')}</th>
+                        <th scope="col" className={cn(sumTh, 'text-right')}>%</th>
+                        <th scope="col" className={cn(sumTh, 'text-right')}>{t('enrollment.core.sum_per_month')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {g.rows.map((r) => {
+                        const meta = fundMeta(r.ticker)
+                        return (
+                          <tr key={r.ticker}>
+                            <th scope="row" className={cn(sumTd, 'font-normal')}>
+                              <span className="flex items-start gap-2">
+                                <span data-print-fill className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: tickerColor(r.ticker) }} aria-hidden />
+                                <span className="min-w-0">
+                                  <span className="block font-semibold">{meta?.name ?? r.ticker}</span>
+                                  <span className="block text-[11px] text-slate-600">{`${r.ticker}${meta ? ` · ${meta.assetClass}` : ''}`}</span>
+                                </span>
+                              </span>
+                            </th>
+                            <td className={cn(sumTd, 'text-right align-top font-semibold')}>{`${r.pct}%`}</td>
+                            <td className={cn(sumTd, 'text-right align-top')}>{money((monthly * r.pct) / 100)}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                  <table className={cn(sumTable, 'mt-2')}>
+                    <caption className="sr-only">{`${g.label}: ${t('enrollment.core.sum_by_type')}`}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" className={sumTh}>{t('enrollment.core.sum_by_type')}</th>
+                        <th scope="col" className={cn(sumTh, 'text-right')}>%</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {assetSplit(g.rows).map(({ name, pct }) => (
+                        <tr key={name}>
+                          <th scope="row" className={cn(sumTd, 'font-semibold')}>{name}</th>
+                          <td className={cn(sumTd, 'text-right')}>{`${pct}%`}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </Fragment>
+              )
+            })}
           </>
         ))}
 
@@ -780,16 +842,16 @@ export default function CoreEnrollment() {
     window.print()
   }
 
-  /** Edit on a row: opens that part's panel */
+  /** Edit in each card's header: a tertiary text link that opens that part's panel; its hit area reaches past the text */
   const editButton = (kind: EditKind, what: string, text = t('enrollment.core.edit')) =>
     canEdit ? (
       <button
         type="button"
         onClick={() => openEdit(kind)}
         aria-label={t('enrollment.core.edit_what', { what })}
-        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition-colors hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300 dark:ring-blue-400/30 dark:hover:bg-blue-500/10"
+        className="relative -mr-1 inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-0.5 text-[14px] font-semibold text-blue-700 underline-offset-2 transition-colors before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-[''] hover:text-blue-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300 dark:hover:text-blue-200"
       >
-        <Pencil className="h-3 w-3" aria-hidden />
+        <Pencil className="h-3.5 w-3.5" aria-hidden />
         {text}
       </button>
     ) : null
@@ -819,7 +881,7 @@ export default function CoreEnrollment() {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[460px] bg-[radial-gradient(70%_70%_at_50%_0%,rgba(37,99,235,0.09),transparent_70%)]" aria-hidden />
       {stage === 'done' && <ConfettiField />}
 
-      <main className="relative mx-auto max-w-[1040px] px-4 pb-6 pt-6 sm:px-6">
+      <main className="relative mx-auto max-w-[1040px] px-4 pb-1 pt-6 sm:px-6">
         {showPlan ? (
           <div ref={planRef} className="space-y-4">
             {/* Title */}
@@ -943,8 +1005,8 @@ export default function CoreEnrollment() {
                           </p>
                           <p className="mt-1 text-[14px] text-slate-500 dark:text-gray-400">
                             <Trans
-                              i18nKey="enrollment.core.pay_line"
-                              values={{ amount: money(f.perCheck), pay: money(salary / periods), yearly: money((salary * f.total) / 100) }}
+                              i18nKey={`enrollment.core.pay_line_${PAY_FREQUENCY[periods] ?? 'monthly'}`}
+                              values={{ amount: money(f.perCheck), pay: money(salary / periods) }}
                               components={{ b: <strong className="font-semibold text-slate-900 dark:text-white" /> }}
                             />
                           </p>
@@ -1035,8 +1097,60 @@ export default function CoreEnrollment() {
                             <span className="font-semibold text-amber-700 dark:text-amber-400">{t('enrollment.core.not_guaranteed')}</span>{' · '}
                             {t('enrollment.core.proj_basis', { rate: growthPct })}
                           </p>
+                          {/* How the number is built: a popover over the chart, so nothing below it moves */}
+                          <div ref={calcRef} className="relative mt-1 w-fit">
+                            <button
+                              type="button"
+                              onClick={() => setShowCalc((v) => !v)}
+                              aria-expanded={showCalc}
+                              aria-controls="projection-breakdown"
+                              className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[12px] text-slate-400 transition-colors hover:text-slate-600 focus:outline-none focus-visible:text-slate-600 dark:text-gray-500 dark:hover:text-gray-300 dark:focus-visible:text-gray-300"
+                            >
+                              <Calculator className="h-3 w-3" aria-hidden />
+                              {t('enrollment.core.calc_toggle')}
+                              <ChevronDown className={cn('h-3 w-3 transition-transform', showCalc && 'rotate-180')} aria-hidden />
+                            </button>
+                            <AnimatePresence>
+                              {showCalc && (
+                                <motion.div
+                                  id="projection-breakdown"
+                                  role="dialog"
+                                  aria-label={t('enrollment.core.calc_toggle')}
+                                  initial={reduce ? false : { opacity: 0, y: -4 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  exit={{ opacity: 0, y: -4 }}
+                                  transition={{ duration: 0.15 }}
+                                  className="absolute left-0 top-full z-30 mt-1.5 w-[min(340px,calc(100vw-48px))] rounded-xl bg-white px-3.5 py-3 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.25)] ring-1 ring-slate-200 dark:bg-gray-900 dark:ring-gray-700"
+                                >
+                                  <dl className="space-y-1.5 text-[13px]">
+                                    {[
+                                      { label: t('enrollment.core.calc_start'), value: money(parts.start), sub: null },
+                                      { label: t('enrollment.core.calc_you'), value: `+${money(parts.you)}`, sub: t('enrollment.core.calc_years', { count: years }) },
+                                      { label: t('enrollment.core.calc_employer'), value: `+${money(parts.employer)}`, sub: t('enrollment.core.calc_years', { count: years }) },
+                                      { label: t('enrollment.core.calc_growth'), value: `+${money(parts.growth)}`, sub: t('enrollment.core.calc_growth_sub', { rate: growthPct }) },
+                                    ].map((row) => (
+                                      <div key={row.label} className="flex items-baseline justify-between gap-3">
+                                        <dt className="text-slate-600 dark:text-gray-300">
+                                          {row.label}
+                                          {row.sub && <span className="ml-1.5 text-[12px] text-slate-400 dark:text-gray-500">{row.sub}</span>}
+                                        </dt>
+                                        <dd className="font-semibold tabular-nums text-slate-900 dark:text-white">{row.value}</dd>
+                                      </div>
+                                    ))}
+                                    <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 pt-1.5 dark:border-gray-800">
+                                      <dt className="font-semibold text-slate-900 dark:text-white">{t('enrollment.core.m_proj', { age: retireAge })}</dt>
+                                      <dd className="font-bold tabular-nums text-slate-900 dark:text-white">{money(parts.total)}</dd>
+                                    </div>
+                                  </dl>
+                                  <p className="mt-2 text-[12px] leading-snug text-slate-500 dark:text-gray-400">
+                                    {t(election.auto.enabled ? 'enrollment.core.calc_note_auto' : 'enrollment.core.calc_note', { salary: money(salary) })}
+                                  </p>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
                           {/* Balance (y) by age (x): round values on light gridlines, no heavy axis lines; the plot fills the rest of the section */}
-                          <div className="mt-5 flex min-h-[150px] flex-1 flex-col">
+                          <div className="mt-3 flex min-h-[110px] flex-1 flex-col">
                             <div className="relative min-h-0 flex-1 pl-10">
                               {yTicks.map((v) => (
                                 <div key={v} className="pointer-events-none absolute inset-x-0" style={{ top: `${(1 - v / yMax) * 100}%` }} aria-hidden>
@@ -1122,17 +1236,16 @@ export default function CoreEnrollment() {
                       </div>
                       {ready ? (
                         <>
-                          {/* The rates with their status beside them; the yearly step sits on the line below */}
+                          {/* The yearly step that was picked, with its status beside it; the rates it moves between sit on the line below */}
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <p className="flex items-center gap-1.5 text-[24px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
-                              {`${f.total}%`}
-                              {election.auto.enabled && nextRate > f.total && (
-                                <>
-                                  <ArrowRight className="h-5 w-5" strokeWidth={2.5} aria-hidden />
-                                  {`${nextRate}%`}
-                                </>
-                              )}
-                            </p>
+                            {election.auto.enabled ? (
+                              <p>
+                                <span className="text-[24px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">{`+${election.auto.amount.preTax}%`}</span>
+                                <span className="ml-1 text-[15px] text-slate-400">{t('enrollment.core.per_year')}</span>
+                              </p>
+                            ) : (
+                              <p className="text-[24px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">{`${f.total}%`}</p>
+                            )}
                             {election.auto.enabled && (
                               <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-emerald-800 dark:text-emerald-300">
                                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden />
@@ -1142,9 +1255,15 @@ export default function CoreEnrollment() {
                           </div>
                           {election.auto.enabled ? (
                             <p className="mt-1 text-[14px] text-slate-500 dark:text-gray-400">
-                              {nextRate > f.total
-                                ? t('enrollment.core.auto_each', { amount: round2(nextRate - f.total), year: nextAuto.getFullYear() })
-                                : t('enrollment.core.auto_at_stop', { max: election.auto.cap.preTax })}
+                              {nextRate > f.total ? (
+                                <Trans
+                                  i18nKey="enrollment.core.auto_rates_line"
+                                  values={{ from: f.total, to: nextRate, year: nextAuto.getFullYear(), cycle: t(`enrollment.core.ed.cycle_short_${election.auto.cycle}`) }}
+                                  components={{ b: <strong className="font-semibold text-slate-900 dark:text-white" /> }}
+                                />
+                              ) : (
+                                t('enrollment.core.auto_at_stop', { max: election.auto.cap.preTax })
+                              )}
                             </p>
                           ) : (
                             <p className="mt-1 text-[14px] text-slate-500 dark:text-gray-400">{t('enrollment.core.auto_off_short')}</p>
@@ -1178,10 +1297,10 @@ export default function CoreEnrollment() {
                                 : t(`enrollment.core.invest_desc_${STYLE_FOR_RISK[election.risk]}`)}
                           </p>
                           <button type="button" onClick={() => setShowFunds(true)} className="-ml-1 mt-2 inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[14px] font-semibold text-blue-700 transition-colors hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300 dark:hover:text-blue-200">
-                            {t('enrollment.core.funds_view', { count: funds.length })}
+                            {t('enrollment.core.funds_view', { count: tickers.length })}
                             <ChevronRight className="h-4 w-4" aria-hidden />
                           </button>
-                          {fundsError && <p role="alert" className="mt-1 text-[12px] font-medium text-red-600">{t('enrollment.feed.err_funds', { total: f.rowsTotal })}</p>}
+                          {badGroup && <p role="alert" className="mt-1 text-[12px] font-medium text-red-600">{`${badGroup.label}: ${t('enrollment.feed.err_funds', { total: rowsTotal(badGroup.rows) })}`}</p>}
                         </>
                       ) : (
                         <div className="mt-2.5 space-y-2">
@@ -1204,7 +1323,7 @@ export default function CoreEnrollment() {
                 )}
 
                 {/* Approval: Core AI asks for permission before it submits anything */}
-                <motion.div initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.45, ease }} className={cn(card, 'flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:px-6')}>
+                <motion.div initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.45, ease }} className={cn(card, 'flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:px-6')}>
                   {stage === 'submitting' ? (
                     <div className="min-w-0 flex-1">
                       <LiveLine steps={submitLog} />
@@ -1352,22 +1471,34 @@ export default function CoreEnrollment() {
       </AnimatePresence>
 
       {/* The funds the money goes into, view only */}
-      <Sheet open={showFunds} stacked={sheet === 'invest'} onClose={() => setShowFunds(false)} title={t('enrollment.core.funds_title')} subtitle={f.invest}>
-        <ul className="-mt-2 divide-y divide-slate-100 dark:divide-gray-800">
-          {funds.map((r, i) => {
-            const meta = fundMeta(r.ticker)
-            return (
-              <motion.li key={r.ticker} initial={reduce ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.05, duration: 0.3, ease }} className="flex items-center gap-3 py-3.5">
-                <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: fundColor(i, isDark) }} aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium text-slate-900 dark:text-white">{meta?.name ?? r.ticker}</span>
-                  <span className="block text-[13px] text-slate-500 dark:text-gray-400">{`${r.ticker}${meta ? ` · ${meta.assetClass}` : ''}`}</span>
-                </span>
-                <span className="shrink-0 text-[16px] font-semibold tabular-nums text-slate-900 dark:text-white">{`${r.pct}%`}</span>
-              </motion.li>
-            )
-          })}
-        </ul>
+      <Sheet open={showFunds} stacked={sheet === 'invest'} onClose={() => setShowFunds(false)} title={t('enrollment.core.funds_title', { count: tickers.length })} subtitle={f.invest}>
+        <div className="-mt-2 space-y-5">
+          {fundGroups.map((g) => (
+            <section key={g.key} aria-label={g.label}>
+              {fundGroups.length > 1 && (
+                <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                  <span className={cn('h-2.5 w-2.5 rounded-full', g.bar)} aria-hidden />
+                  {g.label}
+                </h3>
+              )}
+              <ul className="divide-y divide-slate-100 dark:divide-gray-800">
+                {g.rows.map((r, i) => {
+                  const meta = fundMeta(r.ticker)
+                  return (
+                    <motion.li key={r.ticker} initial={reduce ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.05, duration: 0.3, ease }} className="flex items-center gap-3 py-3">
+                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: tickerColor(r.ticker, isDark) }} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-medium text-slate-900 dark:text-white">{meta?.name ?? r.ticker}</span>
+                        <span className="block text-[13px] text-slate-500 dark:text-gray-400">{`${r.ticker}${meta ? ` · ${meta.assetClass}` : ''}`}</span>
+                      </span>
+                      <span className="shrink-0 text-[16px] font-semibold tabular-nums text-slate-900 dark:text-white">{`${r.pct}%`}</span>
+                    </motion.li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       </Sheet>
 
       {/* Full summary as a document preview: a sheet of paper on a dim backdrop, with Close and Print or save as PDF above it */}
@@ -1426,8 +1557,14 @@ export default function CoreEnrollment() {
                       cap={cap}
                       matchIntro={t('enrollment.core.match_tip_intro', { per: matchPer, cap })}
                       auto={{ enabled: election.auto.enabled, raiseBy: election.auto.amount.preTax, stopAt: election.auto.cap.preTax, nextDate: dateLong(nextAuto), schedule: autoSchedule }}
-                      funds={f.rows.map((r, i) => ({ ticker: r.ticker, name: fundMeta(r.ticker)?.name ?? r.ticker, assetClass: fundMeta(r.ticker)?.assetClass ?? '', pct: r.pct, color: fundColor(i) }))}
-                      byAssetClass={byAssetClass}
+                      fundGroups={fundGroups.map((g) => ({
+                        key: g.key,
+                        label: g.label,
+                        bar: g.bar,
+                        yearly: (salary * g.pct) / 100,
+                        funds: g.rows.map((r) => ({ ticker: r.ticker, name: fundMeta(r.ticker)?.name ?? r.ticker, assetClass: fundMeta(r.ticker)?.assetClass ?? '', pct: r.pct, color: tickerColor(r.ticker) })),
+                        byAssetClass: assetSplit(g.rows).map(({ name, pct }): [string, number] => [name, pct]),
+                      }))}
                       investLabel={f.invest}
                       growthPct={growthPct}
                       series={series}
@@ -1464,14 +1601,14 @@ export default function CoreEnrollment() {
         )}
 
       {/* Edit panels: changes show on the card as they are made; Done keeps them, Cancel puts back what was there */}
-      <Sheet preview open={sheet === 'contribution'} onClose={cancelEdit} title={t('enrollment.core.sheet_contribution')} subtitle={t('enrollment.core.sheet_sub')} footer={editFooter('contribution', rateError)}>
-        <ContributionEditor value={election} onChange={setElection} ctx={editCtx} />
+      <Sheet preview wide="md" open={sheet === 'contribution'} onClose={cancelEdit} title={t('enrollment.core.sheet_contribution')} subtitle={t('enrollment.core.sheet_sub')} footer={editFooter('contribution', rateError || splitPending)}>
+        <ContributionEditor value={election} onChange={setElection} ctx={editCtx} onPendingChange={setSplitPending} />
       </Sheet>
       <Sheet preview open={sheet === 'auto'} onClose={cancelEdit} title={t('enrollment.core.sheet_auto')} subtitle={t('enrollment.core.sheet_sub')} footer={editFooter('auto', false)}>
         <AutoIncreaseEditor value={election} onChange={setElection} ctx={editCtx} />
       </Sheet>
       <Sheet preview wide="md" open={sheet === 'invest'} onClose={cancelEdit} title={t('enrollment.core.sheet_invest')} subtitle={t('enrollment.core.sheet_sub')} footer={investQuiz ? undefined : editFooter('invest', fundsError)}>
-        <InvestmentsEditor value={election} onChange={setElection} ctx={editCtx} onQuizChange={setInvestQuiz} />
+        <InvestmentsEditor value={election} onChange={setElection} onQuizChange={setInvestQuiz} ctx={editCtx} />
       </Sheet>
 
       {/* Leaving with edits that aren't approved yet */}

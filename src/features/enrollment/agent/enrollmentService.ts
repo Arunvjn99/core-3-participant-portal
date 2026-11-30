@@ -52,6 +52,8 @@ export interface EnrollmentSubmission {
   afterTaxPercent?: number
   autoIncrease: { enabled: boolean; amount: number; max: number }
   allocation: Record<string, number>
+  /** Each contribution source's own mix, when sources are invested separately */
+  allocationBySource?: Partial<Record<'preTax' | 'roth' | 'afterTax', Record<string, number>>>
   /** The participant ticked the consent box. Submission is refused without it. */
   consented: boolean
 }

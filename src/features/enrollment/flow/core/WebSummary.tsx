@@ -23,6 +23,17 @@ export interface WebSummaryFund {
   pct: number
   color: string
 }
+/** One contribution source and the funds it is invested in */
+export interface WebSummaryFundGroup {
+  key: string
+  label: string
+  /** Tailwind background class for the source's dot */
+  bar: string
+  /** What goes into this source in a year */
+  yearly: number
+  funds: WebSummaryFund[]
+  byAssetClass: [string, number][]
+}
 
 export interface WebSummaryProps {
   money: (v: number) => string
@@ -41,8 +52,7 @@ export interface WebSummaryProps {
   cap: number
   matchIntro: string
   auto: { enabled: boolean; raiseBy: number; stopAt: number; nextDate: string; schedule: { year: number; rate: number }[] }
-  funds: WebSummaryFund[]
-  byAssetClass: [string, number][]
+  fundGroups: WebSummaryFundGroup[]
   investLabel: string
   growthPct: number
   series: number[]
@@ -273,62 +283,76 @@ export function WebSummary(p: WebSummaryProps) {
             <p className="text-[13px] text-text-secondary">{t('enrollment.core.web.funds_sub', { invest: p.investLabel, growth: p.growthPct })}</p>
           </div>
         </div>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full border-collapse text-[13px]">
-            <caption className="sr-only">{t('enrollment.core.ed.funds')}</caption>
-            <thead>
-              <tr className="border-b border-slate-200 text-left text-[12px] font-semibold text-text-secondary dark:border-white/10">
-                <th scope="col" className="py-2 pr-3 font-semibold">{t('enrollment.core.ed.funds')}</th>
-                <th scope="col" className="hidden py-2 pr-3 font-semibold sm:table-cell">{t('enrollment.core.web.fund_type')}</th>
-                <th scope="col" className="py-2 pr-3 text-right font-semibold">%</th>
-                <th scope="col" className="py-2 text-right font-semibold">{t('enrollment.core.web.fund_in', { period: periodInTitle })}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.funds.map((fund) => {
-                const lit = hoverClass === fund.assetClass
-                const dim = hoverClass !== null && !lit
-                return (
-                  <tr key={fund.ticker} className={cn('border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50 dark:border-white/[0.06] dark:hover:bg-white/[0.04]', lit && 'bg-blue-50/70 dark:bg-blue-500/10', dim && 'opacity-40')}>
-                    <th scope="row" className="py-2.5 pr-3 text-left font-normal">
-                      <span className="flex items-start gap-2.5">
-                        <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} aria-hidden />
-                        <span className="min-w-0">
-                          <span className="block font-semibold text-text-primary">{fund.name}</span>
-                          <span className="block text-[12px] text-text-secondary">{fund.ticker}<span className="sm:hidden">{` · ${fund.assetClass}`}</span></span>
-                        </span>
-                      </span>
-                    </th>
-                    <td className="hidden py-2.5 pr-3 align-top text-text-secondary sm:table-cell">{fund.assetClass}</td>
-                    <td className="py-2.5 pr-3 text-right align-top font-bold tabular-nums text-text-primary">{`${fund.pct}%`}</td>
-                    <td className="py-2.5 text-right align-top tabular-nums text-text-primary">{p.money(ofYear((yearlyIn * fund.pct) / 100))}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="mt-4 border-t border-slate-200/80 pt-4 dark:border-white/10">
-          <p className="text-[13px] font-semibold text-text-primary">{t('enrollment.core.sum_by_type')}</p>
-          {/* Hover or focus a type to pick out its funds above */}
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {p.byAssetClass.map(([cls, pct]) => (
-              <li key={cls}>
-                <button
-                  type="button"
-                  aria-pressed={hoverClass === cls}
-                  onMouseEnter={() => setHoverClass(cls)}
-                  onMouseLeave={() => setHoverClass(null)}
-                  onFocus={() => setHoverClass(cls)}
-                  onBlur={() => setHoverClass(null)}
-                  className={cn('rounded-full px-3 py-1 text-[12px] text-text-primary transition-colors', FOCUS, hoverClass === cls ? 'bg-blue-100 dark:bg-blue-500/25' : 'bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.14]')}
-                >
-                  <span className="font-semibold tabular-nums">{`${pct}%`}</span> {cls}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {/* Each source is invested on its own: its funds, then its types (hover or focus a type to pick out its funds) */}
+        {p.fundGroups.map((g, gi) => {
+          const lit = hoverClass?.startsWith(`${g.key}|`) ? hoverClass.slice(g.key.length + 1) : null
+          return (
+            <div key={g.key} className={cn('mt-4', gi > 0 && 'border-t border-slate-200/80 pt-5 dark:border-white/10')}>
+              {p.fundGroups.length > 1 && (
+                <p className="flex flex-wrap items-center gap-x-2 text-[14px] font-semibold text-text-primary">
+                  <span className={cn('h-2.5 w-2.5 rounded-full', g.bar)} aria-hidden />
+                  {g.label}
+                  <span className="font-normal tabular-nums text-text-secondary">{`${p.money(ofYear(g.yearly))} ${periodInText}`}</span>
+                </p>
+              )}
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full border-collapse text-[13px]">
+                  <caption className="sr-only">{`${g.label}: ${t('enrollment.core.ed.funds')}`}</caption>
+                  <thead>
+                    <tr className="border-b border-slate-200 text-left text-[12px] font-semibold text-text-secondary dark:border-white/10">
+                      <th scope="col" className="py-2 pr-3 font-semibold">{t('enrollment.core.ed.funds')}</th>
+                      <th scope="col" className="hidden py-2 pr-3 font-semibold sm:table-cell">{t('enrollment.core.web.fund_type')}</th>
+                      <th scope="col" className="py-2 pr-3 text-right font-semibold">%</th>
+                      <th scope="col" className="py-2 text-right font-semibold">{t('enrollment.core.web.fund_in', { period: periodInTitle })}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.funds.map((fund) => {
+                      const on = lit === fund.assetClass
+                      const dim = lit !== null && !on
+                      return (
+                        <tr key={fund.ticker} className={cn('border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50 dark:border-white/[0.06] dark:hover:bg-white/[0.04]', on && 'bg-blue-50/70 dark:bg-blue-500/10', dim && 'opacity-40')}>
+                          <th scope="row" className="py-2.5 pr-3 text-left font-normal">
+                            <span className="flex items-start gap-2.5">
+                              <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} aria-hidden />
+                              <span className="min-w-0">
+                                <span className="block font-semibold text-text-primary">{fund.name}</span>
+                                <span className="block text-[12px] text-text-secondary">{fund.ticker}<span className="sm:hidden">{` · ${fund.assetClass}`}</span></span>
+                              </span>
+                            </span>
+                          </th>
+                          <td className="hidden py-2.5 pr-3 align-top text-text-secondary sm:table-cell">{fund.assetClass}</td>
+                          <td className="py-2.5 pr-3 text-right align-top font-bold tabular-nums text-text-primary">{`${fund.pct}%`}</td>
+                          <td className="py-2.5 text-right align-top tabular-nums text-text-primary">{p.money(ofYear((g.yearly * fund.pct) / 100))}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <ul className="mt-3 flex flex-wrap gap-2" aria-label={`${g.label}: ${t('enrollment.core.sum_by_type')}`}>
+                {g.byAssetClass.map(([cls, pct]) => {
+                  const key = `${g.key}|${cls}`
+                  return (
+                    <li key={cls}>
+                      <button
+                        type="button"
+                        aria-pressed={hoverClass === key}
+                        onMouseEnter={() => setHoverClass(key)}
+                        onMouseLeave={() => setHoverClass(null)}
+                        onFocus={() => setHoverClass(key)}
+                        onBlur={() => setHoverClass(null)}
+                        className={cn('rounded-full px-3 py-1 text-[12px] text-text-primary transition-colors', FOCUS, hoverClass === key ? 'bg-blue-100 dark:bg-blue-500/25' : 'bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.14]')}
+                      >
+                        <span className="font-semibold tabular-nums">{`${pct}%`}</span> {cls}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )
+        })}
       </section>
 
       {/* Projection: the same path as on the card, larger, with every year to explore */}

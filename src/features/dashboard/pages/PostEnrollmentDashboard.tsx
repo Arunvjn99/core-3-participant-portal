@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useTheme } from '@/core/hooks/useTheme'
 import { AnimatedPage } from '@/design-system/motion/AnimatedPage'
+import { LEARNING_CARD_BG, LearningHubArt } from '../components/LearningHubArt'
 import {
   TrendingUp,
   ArrowLeftRight,
@@ -88,6 +89,8 @@ const CARD_TONES = {
   plain: 'bg-surface-card ring-1 ring-slate-200/70 dark:ring-white/10',
   /** Same wash as the Enrich card */
   blue: 'bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),radial-gradient(70%_130%_at_100%_100%,#DCE1FB_0%,rgba(220,225,251,0)_65%),linear-gradient(#F8F9FE,#F8F9FE)] ring-1 ring-slate-200/70 dark:bg-[radial-gradient(90%_120%_at_0%_0%,#12305C_0%,rgba(18,48,92,0)_60%),radial-gradient(70%_130%_at_100%_100%,#262F86_0%,rgba(38,47,134,0)_65%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10',
+  /** One smooth periwinkle wash matching the coin image: strongest at the right where the image sits, fading evenly to the card's base at the left */
+  coin: `${LEARNING_CARD_BG} ring-1 ring-indigo-200/50 dark:ring-white/10`,
   /** Same wash as the Ask Core AI card */
   sky: 'bg-[linear-gradient(180deg,#EAF2FF_0%,#F6F9FF_100%)] ring-1 ring-blue-100 dark:bg-[linear-gradient(180deg,rgba(59,130,246,0.16)_0%,rgba(15,23,42,1)_100%)] dark:ring-blue-400/20',
   /** Same green corner as the banner */
@@ -111,11 +114,14 @@ function SpecCard({
   children,
   className = '',
   noPadding,
+  flat,
   tone = 'plain',
 }: {
   children: React.ReactNode
   className?: string
   noPadding?: boolean
+  /** No drop shadow, like the dashboard's banners: just the card's ring */
+  flat?: boolean
   tone?: keyof typeof CARD_TONES
 }) {
   const reduce = useReducedMotion()
@@ -125,7 +131,7 @@ function SpecCard({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-40px' }}
       transition={{ duration: 0.5, ease }}
-      className={`rounded-[20px] shadow-[0_12px_32px_-28px_rgba(11,21,51,0.45)] ${CARD_TONES[tone]} ${noPadding ? '' : 'px-5 py-4'} ${className}`}
+      className={`rounded-[20px] ${flat ? '' : 'shadow-[0_12px_32px_-28px_rgba(11,21,51,0.45)]'} ${CARD_TONES[tone]} ${noPadding ? '' : 'px-5 py-4'} ${className}`}
     >
       {children}
     </motion.div>
@@ -715,9 +721,7 @@ export default function PostEnrollmentDashboard() {
             <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
               <div className="order-1 grid min-w-0 lg:order-none">
                   {/* Financial wellness library: the Enrich card's look and illustration, as on the pre-enrollment dashboard */}
-                    <SpecCard tone="blue" className="group relative isolate flex min-h-[168px] overflow-hidden transition-shadow hover:shadow-[0_24px_48px_-28px_rgba(37,99,235,0.45)]">
-                      {/* A soft periwinkle glow behind the illustration so it sits in the card's own light */}
-                      <span className="pointer-events-none absolute -right-10 top-1/2 -z-10 h-64 w-80 -translate-y-1/2 rounded-full bg-[#8C9BFF] opacity-25 blur-[70px] transition-opacity group-hover:opacity-40 dark:bg-[#5B6BFF] dark:opacity-35" aria-hidden />
+                    <SpecCard tone="coin" flat className="group relative isolate flex min-h-[168px] overflow-hidden">
                       <div className="relative z-10 flex flex-1 flex-col items-start sm:max-w-[56%]">
                         <div className="flex items-center gap-2.5">
                           <TitleBadge Icon={GraduationCap} color="bg-blue-600" />
@@ -733,16 +737,9 @@ export default function PostEnrollmentDashboard() {
                         </Link>
                       </div>
 
-                      {/* The saver on the safe, the same illustration as the pre-enrollment Enrich card: cut out of its
-                          backdrop and fitted whole, its cut edges sitting on the card's bottom and right edges */}
-                      <img
-                        src="/media/enrich-big-goals.webp"
-                        alt=""
-                        width={960}
-                        height={658}
-                        className="pointer-events-none absolute bottom-0 right-0 hidden h-[calc(100%-12px)] w-auto max-w-[44%] origin-bottom-right object-contain object-right-bottom drop-shadow-[0_16px_24px_rgba(15,26,72,0.18)] transition-transform duration-700 group-hover:scale-[1.03] motion-reduce:transition-none sm:block"
-                        aria-hidden
-                      />
+                      {/* Coins and notes, cut out of their backdrop and larger than the card, with their own gentle
+                          looping motion: they sit just inside the top edge, the notes run off the bottom and right */}
+                      <LearningHubArt />
                     </SpecCard>
               </div>
               <div className="order-3 grid min-w-0 lg:order-none">
