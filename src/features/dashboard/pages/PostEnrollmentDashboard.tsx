@@ -19,7 +19,7 @@ import {
   ArrowDownLeft,
   Building2,
   MessagesSquare,
-  CalendarDays,
+  Hourglass,
   Target,
   Lock,
   Zap,
@@ -385,7 +385,6 @@ export default function PostEnrollmentDashboard() {
   const dashEmployer = useProfileStore((s) => s.employment.employer)
   const holdings = useMemo(() => allHoldings(election), [election])
   const quarterReturn = Math.round(weightedReturn(holdings, '3M') * 10) / 10
-  const vestedPct = Math.round((account.vested / account.balance) * 100)
   // ── Accounts held elsewhere, added to this plan's balance for the "All your accounts" card ──
   const outsideAccounts = useOutsideAssetsStore((s) => s.accounts)
   const { pending: nextActions, done: doneActions } = useNextBestActions()
@@ -410,7 +409,6 @@ export default function PostEnrollmentDashboard() {
   // ── Enrollment: contributions, match and readiness use the same math as the enrollment steps ──
   const { data, personalization } = useEnrollment()
   const yearsToRetirement = Math.max(0, personalization.retirementAge - personalization.currentAge)
-  const retirementYear = new Date().getFullYear() + yearsToRetirement
   const monthlyYou = Math.round((data.salary * data.contributionPercent) / 100 / 12)
   const annualMatch = annualEmployerMatch(data.salary, data.contributionPercent, data.contributionSources)
   const monthlyMatch = Math.round(annualMatch / 12)
@@ -609,8 +607,8 @@ export default function PostEnrollmentDashboard() {
                 <PremiumBalanceChart data={balanceChartData} isDark={isDark} axes={{ xLabels: balanceMonths, formatY: (v) => `$${Math.round(v / 1000)}K` }} />
               </div>
 
-              {/* Three facts in a row under the chart, split by thin dividers: no panel inside the card */}
-              <div className="mt-auto grid grid-cols-1 divide-y divide-slate-200/80 border-t border-slate-200/80 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:pt-3 dark:divide-white/10 dark:border-white/10">
+              {/* Two facts under the chart, split by a thin divider: what's yours to keep now, and what's still vesting */}
+              <div className="mt-auto grid grid-cols-1 divide-y divide-slate-200/80 border-t border-slate-200/80 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:pt-3 dark:divide-white/10 dark:border-white/10">
                 <div className="flex items-center gap-2.5 py-3 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0">
                   <IconChip Icon={Lock} tone="blue" small />
                   <p className="text-[12px] text-text-secondary">
@@ -619,17 +617,10 @@ export default function PostEnrollmentDashboard() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2.5 py-3 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0">
-                  <IconChip Icon={CalendarDays} tone="amber" small />
+                  <IconChip Icon={Hourglass} tone="amber" small />
                   <p className="text-[12px] text-text-secondary">
-                    <span>{t('postDashboard.retirement_label')} </span>
-                    <span className="font-semibold text-text-primary">{t('postDashboard.retirement_est', { year: retirementYear })}</span>
-                  </p>
-                </div>
-                <div className="flex items-center gap-2.5 py-3 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0">
-                  <IconChip Icon={Zap} tone="emerald" small />
-                  <p className="text-[12px] text-text-secondary">
-                    <span>{t('postDashboard.vested_short')} </span>
-                    <span className="font-semibold text-text-primary">{vestedPct}%</span>
+                    <span>{t('postDashboard.unvested_balance_colon')} </span>
+                    <span className="font-semibold text-text-primary">{money(Math.round(account.balance - account.vested))}</span>
                   </p>
                 </div>
               </div>
@@ -885,9 +876,10 @@ export default function PostEnrollmentDashboard() {
             </div>
             <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
               <div className="order-2 grid min-w-0 lg:order-none">
-                  {/* Your Advisor: the plan widget's wash, a face, the numbers between two thin rules */}
+                  {/* Your Advisor: the plan widget's wash, a face, years of experience in the corner */}
                   <SpecCard tone="warm">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <AdvisorAvatar />
                       <div className="min-w-0">
                         <p className="text-[10px] font-semibold uppercase tracking-widest text-text-secondary">{t('dashboard.yourAdvisor')}</p>
@@ -895,20 +887,9 @@ export default function PostEnrollmentDashboard() {
                         <p className="mt-0.5 text-[13px] text-slate-600 dark:text-slate-300">{t('postDashboard.advisor_title_role')}</p>
                       </div>
                     </div>
-                    {/* Stats sit straight on the card between two thin rules: no panel inside the card */}
-                    <div className="mt-3 grid grid-cols-3 divide-x divide-slate-200/80 border-y border-slate-200/80 py-2.5 text-center dark:divide-white/10 dark:border-white/10">
-                      <div className="px-2">
-                        <p className="text-[16px] font-bold text-text-primary">4.9</p>
-                        <p className="text-[11px] text-text-secondary">{t('postDashboard.advisor_rating')}</p>
-                      </div>
-                      <div className="px-2">
-                        <p className="text-[16px] font-bold text-text-primary">12yr</p>
-                        <p className="text-[11px] text-text-secondary">{t('postDashboard.advisor_experience')}</p>
-                      </div>
-                      <div className="px-2">
-                        <p className="text-[16px] font-bold text-text-primary">240+</p>
-                        <p className="text-[11px] text-text-secondary">{t('postDashboard.advisor_clients')}</p>
-                      </div>
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200 dark:bg-white/10 dark:text-slate-200 dark:ring-white/15">
+                        {t('pre_dashboard.advisor_years', { years: 12 })}
+                      </span>
                     </div>
                     <p className="mt-3 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
                       {t('postDashboard.advisor_bio')}

@@ -19,6 +19,8 @@ export interface PlanConfig {
   /** Employer match: `ratePercent` of what you save, on contributions up to `capPercent` of pay */
   match: { ratePercent: number; capPercent: number }
   contribution: { min: number; max: number }
+  /** What each source can be set to, as a percent of pay (the total still has to stay within `contribution`) */
+  sources: Record<'preTax' | 'roth' | 'afterTax', { min: number; max: number }>
   autoIncrease: { amount: readonly [number, number]; cap: readonly [number, number]; default: { enabled: boolean; amount: number; max: number } }
   /** Employer match vesting, years of service to 100% (0 = immediate) */
   vestingYears: number
@@ -34,6 +36,7 @@ export const PLAN_CONFIG: PlanConfig = {
   eligibility: { minAge: 21 },
   match: { ratePercent: 100, capPercent: 6 },
   contribution: { min: 1, max: 25 },
+  sources: { preTax: { min: 0, max: 25 }, roth: { min: 0, max: 25 }, afterTax: { min: 0, max: 10 } },
   autoIncrease: { amount: [1, 3], cap: [10, 15], default: { enabled: true, amount: 1, max: 10 } },
   vestingYears: 0,
   disclosures: ['plan_terms', 'fees', 'investment_risk', 'default_investment', 'auto_increase', 'not_advice'],

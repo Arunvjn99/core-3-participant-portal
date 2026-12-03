@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { AnimatePresence, animate, motion, useReducedMotion } from 'framer-motion'
 import { Info, Minus, Plus, X } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import { clamp, round2 } from './model'
+import { clamp, limitTyping, round2 } from './model'
 
 /**
  * Building blocks for the Core enrollment agent. One type scale (12 / 13 / 14 / 15 / 16 / 28px), one radius scale
@@ -276,12 +276,23 @@ export function Pills<T extends string | number>({ value, options, onChange, lab
   )
 }
 
-export function Stepper({ value, onChange, min, max, step = 1, label, prefix, suffix }: { value: number; onChange: (v: number) => void; min: number; max: number; step?: number; label: string; prefix?: string; suffix?: string }) {
+export function Stepper({ value, onChange, min, max, step = 1, label, prefix, suffix, onInvalid, describedBy }: { value: number; onChange: (v: number) => void; min: number; max: number; step?: number; label: string; prefix?: string; suffix?: string; /** Report a typed value outside min–max instead of snapping it into range */ onInvalid?: (bad: boolean) => void; describedBy?: string }) {
   const { t } = useTranslation()
+  /** What's typed, kept while it's outside the range so it can be corrected */
+  const [draft, setDraft] = useState<string | null>(null)
+  const bad = draft !== null && (() => {
+    const n = parseFloat(draft)
+    return Number.isFinite(n) && (n < min || n > max)
+  })()
+  const stepTo = (v: number) => {
+    setDraft(null)
+    onInvalid?.(false)
+    onChange(clamp(round2(v), min, max))
+  }
   const btn = 'flex h-9 w-9 items-center justify-center text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-gray-800 dark:hover:text-white'
   return (
-    <div className="inline-flex h-9 items-center overflow-hidden rounded-lg border border-slate-200 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 dark:border-gray-700 dark:bg-gray-900 dark:focus-within:ring-blue-900/40" role="group" aria-label={label}>
-      <button type="button" className={btn} disabled={value <= min} onClick={() => onChange(clamp(round2(value - step), min, max))} aria-label={`${t('enrollment.quick.decrease')}: ${label}`}>
+    <div className={cn('inline-flex h-9 items-center overflow-hidden rounded-lg border bg-white focus-within:ring-2 dark:bg-gray-900', bad ? 'border-red-500 ring-2 ring-red-100 focus-within:border-red-500 focus-within:ring-red-100 dark:ring-red-900/40' : 'border-slate-200 focus-within:border-blue-500 focus-within:ring-blue-100 dark:border-gray-700 dark:focus-within:ring-blue-900/40')} role="group" aria-label={label}>
+      <button type="button" className={btn} disabled={value <= min} onClick={() => stepTo(value - step)} aria-label={`${t('enrollment.quick.decrease')}: ${label}`}>
         <Minus className="h-3.5 w-3.5" aria-hidden />
       </button>
       <span className="flex h-full items-center border-x border-slate-200 px-1 dark:border-gray-700">
@@ -292,17 +303,32 @@ export function Stepper({ value, onChange, min, max, step = 1, label, prefix, su
           min={min}
           max={max}
           step={step}
-          value={value}
+          value={onInvalid ? (draft ?? value) : value}
           aria-label={label}
+          aria-invalid={bad || undefined}
+          aria-describedby={describedBy}
           onChange={(e) => {
             const n = parseFloat(e.target.value)
-            if (Number.isFinite(n)) onChange(clamp(n, min, max))
+            if (!onInvalid) {
+              if (Number.isFinite(n)) onChange(clamp(n, min, max))
+              return
+            }
+            const typed = limitTyping(e.target.value, max, 2)
+            setDraft(typed)
+            const n2 = parseFloat(typed)
+            const out = Number.isFinite(n2) && (n2 < min || n2 > max)
+            onInvalid(out)
+            if (Number.isFinite(n2) && !out) onChange(n2)
+          }}
+          onBlur={() => {
+            // A valid entry settles into the value; an out-of-range one stays so the error stays in view
+            if (onInvalid && !bad) setDraft(null)
           }}
           className="h-full w-12 bg-transparent text-center text-[14px] font-semibold tabular-nums text-slate-900 [appearance:textfield] focus:outline-none dark:text-white [&::-webkit-inner-spin-button]:appearance-none"
         />
         {suffix && <span className="pr-1.5 text-[14px] text-slate-400">{suffix}</span>}
       </span>
-      <button type="button" className={btn} disabled={value >= max} onClick={() => onChange(clamp(round2(value + step), min, max))} aria-label={`${t('enrollment.quick.increase')}: ${label}`}>
+      <button type="button" className={btn} disabled={value >= max} onClick={() => stepTo(value + step)} aria-label={`${t('enrollment.quick.increase')}: ${label}`}>
         <Plus className="h-3.5 w-3.5" aria-hidden />
       </button>
     </div>

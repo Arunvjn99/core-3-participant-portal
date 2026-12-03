@@ -155,15 +155,16 @@ export function EnrollmentShell() {
 
       {/* The footer sits at the end of the page, below the fold: it scrolls into view rather than staying on screen */}
       <div className={`flex min-h-0 flex-1 flex-col ${isQuick ? 'overflow-y-auto overscroll-contain' : ''}`} data-quick-scroll={isQuick || undefined}>
-        <AnimatedPage className={isQuick ? 'flex flex-1 shrink-0 flex-col' : 'flex min-h-[calc(100dvh-3.5rem)] shrink-0 flex-col'}>
+        <AnimatedPage className={isQuick ? 'flex shrink-0 grow flex-col' : 'flex min-h-[calc(100dvh-3.5rem)] shrink-0 flex-col'}>
           <EnrollmentStepNavProvider>
             <main className="mx-auto w-full max-w-[1040px] flex-1 px-4 py-6 sm:px-6 lg:py-7">
               <Outlet />
             </main>
           </EnrollmentStepNavProvider>
         </AnimatedPage>
-        {/* One-click: the page grows to fill a tall window, so the footer keeps its own height at the bottom; on a long page it follows with a small gap */}
-        <div className={isQuick ? 'mt-4 shrink-0' : 'shrink-0'}>
+        {/* One-click: the page takes any spare height, so the footer keeps its own size at the window's bottom edge,
+            at least a fixed gap below the page */}
+        <div className={isQuick ? 'mt-10 shrink-0' : 'shrink-0'}>
           <AppFooter />
         </div>
       </div>

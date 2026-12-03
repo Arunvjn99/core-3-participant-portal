@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useBlocker, useNavigate } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { AlertTriangle, Calculator, Check, ChevronDown, FileText, Landmark, Loader2, Lock, MonitorSmartphone, Pencil, Printer, RotateCcw, RotateCw, ChevronRight } from 'lucide-react'
+import { AlertTriangle, Calculator, Check, ChevronDown, FileText, Landmark, Loader2, MonitorSmartphone, Pencil, Printer, RotateCcw, RotateCw, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { LEGAL, ROUTES } from '@/lib/constants'
 import { getAppDateLocale } from '@/lib/dateLocale'
@@ -185,7 +185,7 @@ export default function CoreEnrollment() {
     }
   }, [showCalc])
   /** The risk questionnaire is running inside the investments panel: its Cancel and Done step aside */
-  const [investQuiz, setInvestQuiz] = useState(false)
+  const [investScreen, setInvestScreen] = useState(false)
   /** The contribution panel's split doesn't add up to 100% yet: Done waits */
   const [splitPending, setSplitPending] = useState(false)
   /** Warns before leaving the confirmation without naming a beneficiary */
@@ -291,6 +291,19 @@ export default function CoreEnrollment() {
   const fundGroups = activeSources(election).map((k) => ({ key: k, label: t(`enrollment.core.${SRC_LABEL[k]}`), bar: SRC_BAR[k], pct: election[k], rows: sourceRows(election, k) }))
   const tickers = [...new Set(fundGroups.flatMap((g) => g.rows.map((r) => r.ticker)))]
   const tickerColor = (ticker: string, dark = false) => fundColor(tickers.indexOf(ticker), dark)
+  /** Each fund once, with its share of the whole contribution across every source (whole percents that add up) */
+  const fundMix = (() => {
+    const total = fundGroups.reduce((sum, g) => sum + g.pct, 0) || 1
+    const raw = tickers.map((ticker) => ({ ticker, share: fundGroups.reduce((sum, g) => sum + g.pct * (g.rows.find((r) => r.ticker === ticker)?.pct ?? 0), 0) / total }))
+    const rounded = raw.map((r) => ({ ...r, pct: Math.floor(r.share) }))
+    let left = Math.round(raw.reduce((sum, r) => sum + r.share, 0)) - rounded.reduce((sum, r) => sum + r.pct, 0)
+    for (const r of [...rounded].sort((x, y) => (y.share % 1) - (x.share % 1))) {
+      if (left <= 0) break
+      r.pct += 1
+      left -= 1
+    }
+    return rounded
+  })()
   const badGroup = fundGroups.find((g) => rowsTotal(g.rows) !== 100)
   const cap = PLAN_CONFIG.match.capPercent
   const fullMatch = employerMatch(salary, cap)
@@ -530,7 +543,7 @@ export default function CoreEnrollment() {
   ]
 
   /** Employer adds tooltip: the rule, then what you'd save and get at half the cap, at the cap, and above it */
-  const matchPer = `$${(PLAN_CONFIG.match.ratePercent / 100).toFixed(PLAN_CONFIG.match.ratePercent % 100 === 0 ? 0 : 2)}`
+  const matchRate = PLAN_CONFIG.match.ratePercent
   const matchRows = [round2(cap / 2), cap, cap + 2].map((r) => {
     const you = (salary * r) / 100 / 12
     const employer = employerMatch(salary, r) / 12
@@ -538,7 +551,9 @@ export default function CoreEnrollment() {
   })
   const matchTip = (
     <span className="block">
-      <span className="block">{t('enrollment.core.match_tip_intro', { per: matchPer, cap })}</span>
+      {/* What the money is, before the rule that sets how much */}
+      <span className="block font-semibold text-white">{t('enrollment.core.match_tip_what')}</span>
+      <span className="mt-1.5 block">{t('enrollment.core.match_tip_intro', { rate: matchRate, cap })}</span>
       <span className="mt-2 block text-white/60">{t('enrollment.core.match_tip_on', { pay: money(salary / 12) })}</span>
       <span className="mt-1 grid grid-cols-[1.3fr_1fr_1fr] gap-x-3 tabular-nums">
         <span className="py-1 text-[11px] text-white/60">{t('enrollment.core.match_col_you')}</span>
@@ -673,7 +688,7 @@ export default function CoreEnrollment() {
 
         {sumSection(4, t('enrollment.core.m_match_short'), (
           <>
-            {sumNote(t('enrollment.core.match_tip_intro', { per: matchPer, cap }))}
+            {sumNote(t('enrollment.core.match_tip_intro', { rate: matchRate, cap }))}
             {sumFields(
               <>
                 {sumField(t('enrollment.core.sum_matched_rate'), `${Math.min(deferral, cap)}% / ${cap}%`)}
@@ -1011,7 +1026,25 @@ export default function CoreEnrollment() {
                             />
                           </p>
                           <hr className="my-4 border-slate-100 dark:border-gray-800" />
-                          <p className="text-[13px] font-semibold text-slate-900 dark:text-white">{t('enrollment.core.sources_title', { total: f.total })}</p>
+                          <p className="flex items-center gap-0.5 text-[13px] font-semibold text-slate-900 dark:text-white">
+                            {t('enrollment.core.sources_title', { total: f.total })}
+                            {/* One tooltip that explains all three sources together */}
+                            <InfoTip
+                              side="top"
+                              wide
+                              label={t('enrollment.core.sources_tip_label')}
+                              text={
+                                <span className="block space-y-2">
+                                  {sources.map((src) => (
+                                    <span key={src.key} className="block">
+                                      <span className="block font-semibold">{`${src.label} · ${src.pct}% · ${money((salary * src.pct) / 100 / periods)} ${t('enrollment.core.per_paycheck')}`}</span>
+                                      <span className="mt-0.5 block opacity-75">{t(`enrollment.core.src_tip_${src.key}`)}</span>
+                                    </span>
+                                  ))}
+                                </span>
+                              }
+                            />
+                          </p>
                           <ul className="mt-2.5 grid grid-cols-3 gap-2">
                             {sources.map((src) => (
                               <li
@@ -1048,23 +1081,6 @@ export default function CoreEnrollment() {
                                 />
                               ))}
                             </div>
-                            {(() => {
-                              const i = sources.findIndex((s) => s.key === activeSrc)
-                              if (i < 0) return null
-                              const src = sources[i]
-                              const before = sources.slice(0, i).reduce((sum, s) => sum + s.pct, 0)
-                              const center = ((before + src.pct / 2) / barMax) * 100
-                              return (
-                                <div
-                                  className="pointer-events-none absolute top-full z-20 mt-2 w-max max-w-[220px] rounded-lg bg-slate-900 px-3 py-2 text-left text-[12px] leading-snug text-white shadow-lg dark:bg-white dark:text-slate-900"
-                                  style={{ left: `${center}%`, transform: `translateX(${center > 70 ? '-85%' : center < 30 ? '-15%' : '-50%'})` }}
-                                  aria-hidden
-                                >
-                                  <p className="font-semibold">{`${src.label} · ${src.pct}% · ${money((salary * src.pct) / 100 / periods)} ${t('enrollment.core.per_paycheck')}`}</p>
-                                  <p className="mt-0.5 text-white/75 dark:text-slate-600">{t(`enrollment.core.src_tip_${src.key}`)}</p>
-                                </div>
-                              )
-                            })()}
                           </div>
                           {rateError && <p role="alert" className="mt-1 text-[12px] font-medium text-red-600">{t('enrollment.feed.err_rate', { min: PLAN_LIMITS.rate[0], max: PLAN_LIMITS.rate[1], total: f.total })}</p>}
                         </>
@@ -1246,12 +1262,18 @@ export default function CoreEnrollment() {
                             ) : (
                               <p className="text-[24px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">{`${f.total}%`}</p>
                             )}
-                            {election.auto.enabled && (
-                              <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-emerald-800 dark:text-emerald-300">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden />
-                                {t('enrollment.core.auto_enabled')}
-                              </span>
-                            )}
+                            {/* Status pill: soft green when on, grey when off */}
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-semibold ring-1',
+                                election.auto.enabled
+                                  ? 'bg-emerald-50 text-emerald-800 ring-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25'
+                                  : 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-gray-400 dark:ring-white/10',
+                              )}
+                            >
+                              <span className={cn('h-1.5 w-1.5 rounded-full', election.auto.enabled ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-slate-400 dark:bg-gray-500')} aria-hidden />
+                              {election.auto.enabled ? t('enrollment.core.auto_enabled') : t('enrollment.core.auto_disabled')}
+                            </span>
                           </div>
                           {election.auto.enabled ? (
                             <p className="mt-1 text-[14px] text-slate-500 dark:text-gray-400">
@@ -1266,7 +1288,7 @@ export default function CoreEnrollment() {
                               )}
                             </p>
                           ) : (
-                            <p className="mt-1 text-[14px] text-slate-500 dark:text-gray-400">{t('enrollment.core.auto_off_short')}</p>
+                            <p className="mt-1 text-[14px] text-slate-500 dark:text-gray-400">{t('enrollment.core.why_auto_off')}</p>
                           )}
                         </>
                       ) : (
@@ -1329,9 +1351,9 @@ export default function CoreEnrollment() {
                       <LiveLine steps={submitLog} />
                     </div>
                   ) : (
-                    <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3.5">
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 sm:items-center">
                       <input type="checkbox" checked={consent} disabled={!ready} onChange={(e) => setConsent(e.target.checked)} className="peer sr-only" />
-                      <span className={cn('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 peer-focus-visible:ring-offset-2', consent ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white dark:border-gray-600 dark:bg-gray-900')} aria-hidden>
+                      <span className={cn('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-[1.5px] sm:mt-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 peer-focus-visible:ring-offset-2', consent ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white dark:border-gray-600 dark:bg-gray-900')} aria-hidden>
                         {consent && <DrawnCheck className="h-3.5 w-3.5" />}
                       </span>
                       <span className="text-[14px] leading-[1.55] text-slate-600 dark:text-gray-300">
@@ -1348,6 +1370,11 @@ export default function CoreEnrollment() {
                       </span>
                     </label>
                   )}
+                  {/* Leave without enrolling, beside the main button rather than on a line of its own */}
+                  <div className="flex shrink-0 flex-col-reverse gap-2.5 sm:flex-row sm:items-center">
+                    <button type="button" onClick={() => navigate(ROUTES.PRE_ENROLLMENT_DASHBOARD)} disabled={stage === 'submitting'} className="h-12 rounded-2xl px-5 text-[15px] font-semibold text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50 dark:text-gray-200 dark:ring-gray-700 dark:hover:bg-gray-800">
+                      {t('enrollment.core.cancel')}
+                    </button>
                   <motion.button
                     type="button"
                     whileTap={canApprove ? { scale: 0.97 } : undefined}
@@ -1356,24 +1383,22 @@ export default function CoreEnrollment() {
                     className="relative inline-flex h-12 shrink-0 items-center justify-center gap-2 overflow-hidden rounded-2xl bg-blue-600 px-7 text-[16px] font-semibold text-white shadow-[0_1px_2px_rgba(37,99,235,0.4),0_8px_20px_rgba(37,99,235,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none sm:min-w-[240px] dark:disabled:bg-gray-800"
                   >
                     {canApprove && !reduce && <motion.span className="pointer-events-none absolute inset-y-0 w-16 bg-gradient-to-r from-transparent via-white/25 to-transparent" initial={{ x: '-120%' }} animate={{ x: '500%' }} transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 1.4 }} aria-hidden />}
-                    {stage === 'submitting' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : submitError ? <RotateCw className="h-4 w-4" aria-hidden /> : <Lock className="h-4 w-4" aria-hidden />}
+                    {stage === 'submitting' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : submitError ? <RotateCw className="h-4 w-4" aria-hidden /> : null}
                     {stage === 'submitting' ? t('enrollment.core.approving') : submitError ? t('enrollment.core.try_again') : t('enrollment.core.approve')}
                     {stage === 'review' && !submitError && changeCount > 0 && <span className="text-[13px] font-medium opacity-80">{`· ${t('enrollment.core.approve_changes', { count: changeCount })}`}</span>}
                   </motion.button>
+                  </div>
                 </motion.div>
 
-                {/* Leave without enrolling */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <button type="button" onClick={() => navigate(ROUTES.PRE_ENROLLMENT_DASHBOARD)} disabled={stage === 'submitting'} className="h-10 rounded-full bg-white px-5 text-[14px] font-semibold text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-slate-200/70 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50 dark:bg-gray-900 dark:text-gray-100 dark:ring-gray-800 dark:hover:bg-gray-800">
-                    {t('enrollment.core.cancel')}
-                  </button>
-                  {canEdit && changeCount > 0 && (
+                {/* Undo edits: only once something has been changed */}
+                {canEdit && changeCount > 0 && (
+                  <div className="flex justify-end">
                     <button type="button" onClick={resetToSuggested} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-slate-200/70 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50 dark:bg-gray-900 dark:text-gray-100 dark:ring-gray-800 dark:hover:bg-gray-800">
                       <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden />
                       {t('enrollment.core.reset_suggested')}
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -1472,33 +1497,22 @@ export default function CoreEnrollment() {
 
       {/* The funds the money goes into, view only */}
       <Sheet open={showFunds} stacked={sheet === 'invest'} onClose={() => setShowFunds(false)} title={t('enrollment.core.funds_title', { count: tickers.length })} subtitle={f.invest}>
-        <div className="-mt-2 space-y-5">
-          {fundGroups.map((g) => (
-            <section key={g.key} aria-label={g.label}>
-              {fundGroups.length > 1 && (
-                <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
-                  <span className={cn('h-2.5 w-2.5 rounded-full', g.bar)} aria-hidden />
-                  {g.label}
-                </h3>
-              )}
-              <ul className="divide-y divide-slate-100 dark:divide-gray-800">
-                {g.rows.map((r, i) => {
-                  const meta = fundMeta(r.ticker)
-                  return (
-                    <motion.li key={r.ticker} initial={reduce ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.05, duration: 0.3, ease }} className="flex items-center gap-3 py-3">
-                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: tickerColor(r.ticker, isDark) }} aria-hidden />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-medium text-slate-900 dark:text-white">{meta?.name ?? r.ticker}</span>
-                        <span className="block text-[13px] text-slate-500 dark:text-gray-400">{`${r.ticker}${meta ? ` · ${meta.assetClass}` : ''}`}</span>
-                      </span>
-                      <span className="shrink-0 text-[16px] font-semibold tabular-nums text-slate-900 dark:text-white">{`${r.pct}%`}</span>
-                    </motion.li>
-                  )
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
+        {/* Each fund once, with its share of the whole contribution */}
+        <ul className="-mt-2 divide-y divide-slate-100 dark:divide-gray-800">
+          {fundMix.map((r, i) => {
+            const meta = fundMeta(r.ticker)
+            return (
+              <motion.li key={r.ticker} initial={reduce ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.05, duration: 0.3, ease }} className="flex items-center gap-3 py-3">
+                <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: tickerColor(r.ticker, isDark) }} aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-medium text-slate-900 dark:text-white">{meta?.name ?? r.ticker}</span>
+                  <span className="block text-[13px] text-slate-500 dark:text-gray-400">{`${r.ticker}${meta ? ` · ${meta.assetClass}` : ''}`}</span>
+                </span>
+                <span className="shrink-0 text-[16px] font-semibold tabular-nums text-slate-900 dark:text-white">{`${r.pct}%`}</span>
+              </motion.li>
+            )
+          })}
+        </ul>
       </Sheet>
 
       {/* Full summary as a document preview: a sheet of paper on a dim backdrop, with Close and Print or save as PDF above it */}
@@ -1555,7 +1569,7 @@ export default function CoreEnrollment() {
                       fullMatch={fullMatch}
                       deferral={deferral}
                       cap={cap}
-                      matchIntro={t('enrollment.core.match_tip_intro', { per: matchPer, cap })}
+                      matchIntro={t('enrollment.core.match_tip_intro', { rate: matchRate, cap })}
                       auto={{ enabled: election.auto.enabled, raiseBy: election.auto.amount.preTax, stopAt: election.auto.cap.preTax, nextDate: dateLong(nextAuto), schedule: autoSchedule }}
                       fundGroups={fundGroups.map((g) => ({
                         key: g.key,
@@ -1607,8 +1621,8 @@ export default function CoreEnrollment() {
       <Sheet preview open={sheet === 'auto'} onClose={cancelEdit} title={t('enrollment.core.sheet_auto')} subtitle={t('enrollment.core.sheet_sub')} footer={editFooter('auto', false)}>
         <AutoIncreaseEditor value={election} onChange={setElection} ctx={editCtx} />
       </Sheet>
-      <Sheet preview wide="md" open={sheet === 'invest'} onClose={cancelEdit} title={t('enrollment.core.sheet_invest')} subtitle={t('enrollment.core.sheet_sub')} footer={investQuiz ? undefined : editFooter('invest', fundsError)}>
-        <InvestmentsEditor value={election} onChange={setElection} onQuizChange={setInvestQuiz} ctx={editCtx} />
+      <Sheet preview wide="md" open={sheet === 'invest'} onClose={cancelEdit} title={t('enrollment.core.sheet_invest')} subtitle={t('enrollment.core.sheet_sub')} footer={investScreen ? undefined : editFooter('invest', fundsError)}>
+        <InvestmentsEditor value={election} onChange={setElection} onScreenChange={setInvestScreen} ctx={editCtx} />
       </Sheet>
 
       {/* Leaving with edits that aren't approved yet */}

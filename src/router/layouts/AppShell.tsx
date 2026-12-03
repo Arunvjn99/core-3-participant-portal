@@ -518,9 +518,10 @@ export function AppShell() {
         notifications={notifications}
       />
 
-      {/* At least a screen tall under the header, so the footer sits at the end of the page instead of staying in view */}
-      <div className="flex min-h-[calc(100dvh-3.5rem-1px)] flex-1 flex-col overflow-auto bg-surface-page">
-          <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-6 pt-4 sm:px-6 lg:px-8">
+      {/* Fills the window on short pages, so the footer sits at the bottom; on longer pages the footer follows the content.
+          The bottom padding is the floating Ask CORE AI button's room at the end of the page, so it never sits on content. */}
+      <div className="flex flex-1 flex-col overflow-auto bg-surface-page">
+          <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-20 pt-4 sm:px-6 lg:px-8">
             <AnimatePresence>
               <main id="main-content" className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <Outlet />

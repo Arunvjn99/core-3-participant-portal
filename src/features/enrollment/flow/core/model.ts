@@ -93,3 +93,15 @@ export function byAssetClass(rows: Row[]): { name: string; pct: number }[] {
 }
 
 export const sameElection = (a: Election, b: Election) => JSON.stringify(a) === JSON.stringify(b)
+
+/**
+ * Keeps a typed number to the shape a field allows: digits and one point, no more whole-number digits than the
+ * maximum has (so 25 allows two), and at most `decimals` places. Anything still above the maximum is shown as an error.
+ */
+export function limitTyping(raw: string, max: number, decimals: number): string {
+  const clean = raw.replace(/[^0-9.]/g, '')
+  const [whole = '', ...rest] = clean.split('.')
+  const w = whole.replace(/^0+(?=\d)/, '').slice(0, String(Math.floor(Math.max(0, max))).length)
+  if (decimals === 0 || rest.length === 0) return w
+  return `${w}.${rest.join('').slice(0, decimals)}`
+}

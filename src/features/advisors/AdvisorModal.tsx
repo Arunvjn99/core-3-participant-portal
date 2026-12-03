@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { ArrowLeft, Calendar, CheckCircle2, ChevronDown, Clock, Mail, Phone, Star, Video, X } from 'lucide-react'
+import { ArrowLeft, Calendar, CheckCircle2, ChevronDown, Clock, Mail, Phone, Video, X } from 'lucide-react'
 import { supabase } from '@/core/supabase'
 import { useDialogA11y } from '@/lib/useDialogA11y'
 import { getAppDateLocale } from '@/lib/dateLocale'
@@ -9,7 +9,8 @@ import { AppIcon, ICON_TILE_TONE } from '@/design-system/icons'
 import { useSecondPlan } from '@/features/plan/secondPlan'
 import { ADVISORS, SLOT_MINUTES, isTaken, isoDate, nextOpenSlots, nextWorkdays, slotLabel, type AdvisorPlan, type DirectoryAdvisor } from './advisorDirectory'
 
-type View = 'list' | 'book' | 'success'
+/** Where a booking stands: picking a time, confirming it, or booked */
+export type BookingView = 'list' | 'book' | 'success'
 type MeetingType = 'video' | 'phone'
 interface Slot { day: Date; minutes: number }
 
@@ -68,14 +69,9 @@ function AdvisorList({ advisors, myPlans, onBook }: { advisors: DirectoryAdvisor
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13px] text-text-secondary">
-          {myPlans.length > 1
-            ? t('advisor_modal.intro_two', { a: t('advisor_modal.plan_tag_401k'), b: t('advisor_modal.plan_tag_457b') })
-            : t('advisor_modal.intro_one', { plan: t(`advisor_modal.plan_tag_${myPlans[0]}`) })}
-        </p>
-        {/* Two plans: narrow the list to one, in a single short row */}
-        {myPlans.length > 1 && (
+      <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden">
+        {/* Two plans and more than one advisor: narrow the list to one plan, in a single short row */}
+        {myPlans.length > 1 && advisors.length > 1 && (
           <div role="group" aria-label={t('advisor_modal.filter_label')} className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-white/[0.06]">
             {(['all', ...myPlans] as const).map((f) => (
               <button
@@ -95,20 +91,14 @@ function AdvisorList({ advisors, myPlans, onBook }: { advisors: DirectoryAdvisor
       {shown.length === 0 ? (
         <p className="py-10 text-center text-[14px] text-text-secondary">{t('advisor_modal.empty')}</p>
       ) : (
-        <ul className="mt-4 flex flex-col gap-2.5">
+        <ul className={cn('flex flex-col gap-2.5', myPlans.length > 1 && advisors.length > 1 && 'mt-4')}>
           {shown.map((a) => (
-            <li key={a.id} className={cn('rounded-2xl bg-surface-card p-3.5 shadow-[0_6px_18px_-14px_rgba(11,21,51,0.45)] ring-1 transition-shadow hover:shadow-[0_10px_24px_-14px_rgba(11,21,51,0.5)]', openId === a.id ? 'ring-blue-300 dark:ring-blue-400/40' : 'ring-slate-200 dark:ring-white/10')}>
-              {/* Who: name and rating, role and years, the plans they cover */}
+            <li key={a.id} className={cn('rounded-2xl bg-surface-card p-3.5 ring-1 transition-shadow', openId === a.id ? 'ring-blue-300 dark:ring-blue-400/40' : 'ring-slate-200 dark:ring-white/10')}>
+              {/* Who: name, role and years, the plans they cover */}
               <div className="flex items-center gap-3">
                 <Avatar advisor={a} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 text-[15px] font-bold text-text-primary">
-                    <span className="truncate">{a.name}</span>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[12px] font-semibold text-text-secondary">
-                      <AppIcon icon={Star} size="inline" className="text-amber-500 dark:text-amber-300" />
-                      {a.rating}
-                    </span>
-                  </p>
+                  <p className="truncate text-[15px] font-bold text-text-primary">{a.name}</p>
                   <p className="truncate text-[12px] text-text-secondary">{t('advisor_modal.role_line', { title: t(`advisor_modal.dir.${a.id}.title`), years: a.years })}</p>
                   {/* Phones: the tags go under the role, so the name keeps its room */}
                   <span className="mt-1.5 flex sm:hidden"><PlanTags plans={a.plans} /></span>
@@ -382,17 +372,58 @@ function BookingSuccess({ advisor, slot, meetingType, plan, onClose }: { advisor
 
 // ─── Modal ──────────────────────────────────────────────────────────────────────
 
-/** Book a call with an advisor for your plans: the list shows only advisors who cover a plan you have, with their open times. */
-export default function AdvisorModal({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation()
-  const dialogRef = useDialogA11y<HTMLDivElement>(true, onClose)
+/** The advisor participants can book: the same person the dashboards show as their advisor */
+const BOOKABLE_ADVISOR = 'sarah'
+
+/**
+ * Booking a call with the plan's advisor: their next open times, then the details to confirm, then the confirmation.
+ * Whoever shows it holds the step, so its own back arrow can go from confirming back to the times.
+ */
+export function AdvisorBookingFlow({ view, onView, onDone }: { view: BookingView; onView: (v: BookingView) => void; onDone: () => void }) {
   const secondPlan = useSecondPlan()
   const myPlans: AdvisorPlan[] = secondPlan ? ['401k', '457b'] : ['401k']
-  const [view, setView] = useState<View>('list')
   const [advisor, setAdvisor] = useState<DirectoryAdvisor | null>(null)
   const [preset, setPreset] = useState<Slot | undefined>()
   const [planHint, setPlanHint] = useState<AdvisorPlan | undefined>()
   const [booked, setBooked] = useState<{ slot: Slot; type: MeetingType; plan: AdvisorPlan } | null>(null)
+
+  return (
+    <>
+      {view === 'list' && (
+        <AdvisorList
+          advisors={ADVISORS.filter((a) => a.id === BOOKABLE_ADVISOR)}
+          myPlans={myPlans}
+          onBook={(a, slot, plan) => {
+            setAdvisor(a)
+            setPreset(slot)
+            setPlanHint(plan)
+            onView('book')
+          }}
+        />
+      )}
+      {view === 'book' && advisor && (
+        <BookingForm
+          key={`${advisor.id}-${preset ? isoDate(preset.day) + preset.minutes : 'open'}`}
+          advisor={advisor}
+          myPlans={myPlans}
+          preset={preset}
+          planHint={planHint}
+          onSuccess={(slot, type, plan) => {
+            setBooked({ slot, type, plan })
+            onView('success')
+          }}
+        />
+      )}
+      {view === 'success' && advisor && booked && <BookingSuccess advisor={advisor} slot={booked.slot} meetingType={booked.type} plan={booked.plan} onClose={onDone} />}
+    </>
+  )
+}
+
+/** Book a call with an advisor for your plans: the list shows only advisors who cover a plan you have, with their open times. */
+export default function AdvisorModal({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation()
+  const dialogRef = useDialogA11y<HTMLDivElement>(true, onClose)
+  const [view, setView] = useState<BookingView>('list')
 
   // The confirmation names itself in the body, so the header keeps the step's name
   // The page behind stays still while the window is open
@@ -413,7 +444,7 @@ export default function AdvisorModal({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-label={title}
       data-app-blocking-overlay
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 dark:bg-black/60"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 dark:bg-black/60"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[24px] bg-surface-card shadow-2xl ring-1 ring-slate-200/70 dark:ring-white/10">
@@ -432,32 +463,7 @@ export default function AdvisorModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className={cn('flex-1 overflow-y-auto px-6 py-5', view === 'list' && 'bg-slate-50 dark:bg-white/[0.02]')}>
-          {view === 'list' && (
-            <AdvisorList
-              advisors={ADVISORS}
-              myPlans={myPlans}
-              onBook={(a, slot, plan) => {
-                setAdvisor(a)
-                setPreset(slot)
-                setPlanHint(plan)
-                setView('book')
-              }}
-            />
-          )}
-          {view === 'book' && advisor && (
-            <BookingForm
-              key={`${advisor.id}-${preset ? isoDate(preset.day) + preset.minutes : 'open'}`}
-              advisor={advisor}
-              myPlans={myPlans}
-              preset={preset}
-              planHint={planHint}
-              onSuccess={(slot, type, plan) => {
-                setBooked({ slot, type, plan })
-                setView('success')
-              }}
-            />
-          )}
-          {view === 'success' && advisor && booked && <BookingSuccess advisor={advisor} slot={booked.slot} meetingType={booked.type} plan={booked.plan} onClose={onClose} />}
+          <AdvisorBookingFlow view={view} onView={setView} onDone={onClose} />
         </div>
       </div>
     </div>

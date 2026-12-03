@@ -1,19 +1,20 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { motion, useInView, useReducedMotion } from 'framer-motion'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ADVISOR } from '@/features/advisors/advisorProfile'
 import { AdvisorAvatar } from '@/features/advisors/AdvisorAvatar'
 import { AppIcon, ICON_COLOR, IconTile } from '@/design-system/icons'
-import { ArrowUp, ChevronRight, GraduationCap, Headset, Lightbulb, Star, Zap } from 'lucide-react'
+import { ArrowUp, ChevronRight, GraduationCap, Headset, PlayCircle, Zap } from 'lucide-react'
 import { AnimatedPage } from '@/design-system/motion/AnimatedPage'
 import { useAIStore } from '@/core/store/aiStore'
 import { useAuth } from '@/core/hooks/useAuth'
 import { useUser } from '@/core/hooks/useUser'
 import { EnrollmentPersonalizationModal } from '../components/EnrollmentPersonalizationModal'
-import { HeroRideScene } from '../components/HeroRideScene'
+import { HeroDepositArt } from '../components/HeroDepositArt'
 import { LEARNING_CARD_BG, LearningHubArt } from '../components/LearningHubArt'
 import AdvisorModal from '@/features/advisors/AdvisorModal'
+import { PlanVideoModal } from '../components/PlanVideoModal'
 import { PLAN_CONFIG } from '@/features/enrollment/agent/planConfig'
 import { formatFirstNameForDisplay, getAuthenticatedFirstName } from '@/lib/userDisplayName'
 import { useDemoPersona } from '@/features/demo/demoStore'
@@ -244,7 +245,10 @@ function AskCoreAiCard({ turns, onStart }: { turns: ChatTurn[]; onStart: () => v
 // ─── Talk to an Advisor ──────────────────────────────────────────────────────
 // The advisor shown before enrollment is the same person the enrolled dashboard shows as "Your Advisor" (ADVISOR)
 
-/** A whole card for the advisor: who she is, three quick tips in her words, and one way to book. */
+/**
+ * A whole card for the advisor, kept sleek: the card's name, Sarah and the button on one line, then her three quick tips
+ * side by side under a hairline, numbered rather than iconed.
+ */
 function AdvisorCard({ cap, onBook }: { cap: number; onBook: () => void }) {
   const { t } = useTranslation()
   const { ref, reduce, running, hold } = useCardMotion<HTMLDivElement>()
@@ -253,60 +257,51 @@ function AdvisorCard({ cap, onBook }: { cap: number; onBook: () => void }) {
 
   return (
     <div ref={ref} {...hold} className="flex h-full flex-col">
-      {/* Section title: says what the card is for before showing who */}
-      {/* A plain section icon (no tile): tiles are kept for the icons that lead a card */}
-      <div className="mb-4 flex items-center gap-2">
-        <AppIcon icon={Headset} className={ICON_COLOR.active} />
-        <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">{t('pre_dashboard.advisor_heading')}</h3>
-      </div>
-    <div className="grid flex-1 gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-0 md:divide-x md:divide-slate-200/80 md:dark:divide-white/10">
-      {/* Left: the person, and the one action */}
-      <div className="flex flex-col items-start md:pr-6">
-        <div className="flex items-center gap-3">
-          <span className="relative shrink-0">
-            <AdvisorAvatar />
-            <span className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white dark:bg-slate-900" aria-hidden>
-              {running && !reduce && <motion.span className="absolute h-3.5 w-3.5 rounded-full bg-emerald-400" animate={{ scale: [1, 1.8], opacity: [0.6, 0] }} transition={{ duration: 1.6, repeat: Infinity, ease: 'easeOut' }} />}
-              <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            </span>
+      {/* Who: the card's name over Sarah's, her role and years on one line, and the one action at the end */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <span className="relative shrink-0">
+          <AdvisorAvatar className="!h-11 !w-11" />
+          <span className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white dark:bg-slate-900" aria-hidden>
+            {running && !reduce && <motion.span className="absolute h-3.5 w-3.5 rounded-full bg-emerald-400" animate={{ scale: [1, 1.8], opacity: [0.6, 0] }} transition={{ duration: 1.6, repeat: Infinity, ease: 'easeOut' }} />}
+            <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-500" />
           </span>
-          <div className="min-w-0">
-            <p className="text-[15px] font-bold leading-tight text-slate-900 dark:text-white">{ADVISOR.name}</p>
-            <p className="mt-0.5 text-[13px] text-slate-600 dark:text-slate-300">{t('postDashboard.advisor_title_role')}</p>
-            <p className="mt-1 flex items-center gap-1 text-[12px] text-slate-500 dark:text-slate-400">
-              <AppIcon icon={Star} size="inline" className="text-amber-500 dark:text-amber-300" />
-              {t('pre_dashboard.advisor_meta', { years: ADVISOR.years, rating: ADVISOR.rating })}
-            </p>
-          </div>
+        </span>
+        {/* Keeps room for Sarah's details, so on phones the button drops to its own line instead of squeezing them */}
+        <div className="min-w-0 flex-1 basis-[13rem]">
+          <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-blue-700 dark:text-blue-300">
+            <AppIcon icon={Headset} size="inline" />
+            {t('pre_dashboard.advisor_heading')}
+          </h3>
+          <p className="mt-1 text-[16px] font-bold leading-tight text-slate-900 dark:text-white">{ADVISOR.name}</p>
+          <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
+            {`${t('postDashboard.advisor_title_role')} · ${t('pre_dashboard.advisor_years', { years: ADVISOR.years })}`}
+          </p>
         </div>
-
-        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 md:mt-auto md:pt-5">
-          <button
-            type="button"
-            onClick={onBook}
-            // Secondary: same white pill as Customize My Plan, so the card doesn't compete with the enrollment buttons
-            className={`inline-flex h-10 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-slate-900 shadow-[0_8px_20px_-10px_rgba(11,21,51,0.3)] ring-1 ring-slate-200 transition-colors hover:bg-slate-50 dark:bg-slate-900 dark:text-white dark:ring-white/15 dark:hover:bg-slate-800 ${stretchedAction}`}
-          >
-            {t('pre_dashboard.advisor_book')}
-            <AppIcon icon={ChevronRight} className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
-          </button>
-          <span className="text-[12px] text-slate-500 dark:text-slate-400">{t('pre_dashboard.plan_advisor_line')}</span>
-        </div>
+        <button
+          type="button"
+          onClick={onBook}
+          // Secondary: a slim white pill, so the card doesn't compete with the enrollment buttons
+          className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-white px-4 text-[13px] font-semibold text-slate-900 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 dark:bg-white/5 dark:text-white dark:ring-white/15 dark:hover:bg-white/10 ${stretchedAction}`}
+        >
+          {t('pre_dashboard.advisor_book')}
+          <AppIcon icon={ChevronRight} size="inline" className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+        </button>
       </div>
 
-      {/* Right: her quick tips, straight on the card */}
-      <div className="border-t border-slate-200/80 pt-4 dark:border-white/10 md:border-t-0 md:pl-6 md:pt-0">
-        <p className="text-[13px] font-bold text-slate-900 dark:text-white">{t('pre_dashboard.advisor_tips_title', { name: firstName })}</p>
-        <ul className="mt-3 space-y-2.5">
-          {tips.map((tip) => (
-            <li key={tip} className="flex items-start gap-2 text-[13px] leading-snug text-slate-600 dark:text-slate-300">
-              <AppIcon icon={Lightbulb} size="inline" className="mt-px text-amber-500 dark:text-amber-300" />
+      {/* Her quick tips: three short lines side by side, numbered */}
+      <div className="mt-4 border-t border-slate-200/70 pt-4 dark:border-white/10">
+        <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">{t('pre_dashboard.advisor_tips_title', { name: firstName })}</p>
+        <ol className="mt-2.5 grid gap-3 sm:grid-cols-3 sm:gap-5">
+          {tips.map((tip, i) => (
+            <li key={tip} className="flex items-start gap-2.5 text-[13px] leading-snug text-slate-700 dark:text-slate-300">
+              <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-semibold tabular-nums text-blue-700 ring-1 ring-blue-100 dark:bg-blue-500/15 dark:text-blue-200 dark:ring-blue-400/20" aria-hidden>
+                {i + 1}
+              </span>
               {tip}
             </li>
           ))}
-        </ul>
+        </ol>
       </div>
-    </div>
     </div>
   )
 }
@@ -326,20 +321,9 @@ export function PreEnrollmentDashboard() {
     if (searchParams.has('customize')) setSearchParams({}, { replace: true })
   }
   const [advisorModalOpen, setAdvisorModalOpen] = useState(false)
-  /** Bumped to replay the banner story; it plays on its own and loops */
-  const [heroRun, setHeroRun] = useState(0)
-  const [heroEnded, setHeroEnded] = useState(false)
-  const handleHeroEnded = useCallback(() => setHeroEnded(true), [])
-  // Rest on the final scene for a moment, then play it again
-  useEffect(() => {
-    if (!heroEnded || reduce) return
-    const id = window.setTimeout(() => {
-      setHeroEnded(false)
-      setHeroRun((run) => run + 1)
-    }, 3000)
-    return () => window.clearTimeout(id)
-  }, [heroEnded, reduce])
-  const { ref: heroRef, running: heroRunning } = useCardMotion<HTMLElement>()
+  /** Learn More About Enrollment: the plan's video */
+  const [videoOpen, setVideoOpen] = useState(false)
+  const { ref: heroRef } = useCardMotion<HTMLElement>()
   const { openChat } = useAIStore()
   const { user, loading: authLoading } = useAuth()
   const { profile } = useUser()
@@ -387,14 +371,14 @@ export function PreEnrollmentDashboard() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease }}
             aria-labelledby="pre-dashboard-title"
-            className="relative isolate flex min-h-[340px] overflow-hidden max-sm:flex-col rounded-[24px] lg:min-h-[280px] xl:min-h-[236px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),radial-gradient(80%_120%_at_100%_100%,#EFFAF2_0%,rgba(239,250,242,0)_50%),linear-gradient(#FFFFFF,#FFFFFF)] ring-1 ring-slate-200/70 lg:items-center dark:bg-[radial-gradient(90%_120%_at_0%_0%,#12305C_0%,rgba(18,48,92,0)_60%),radial-gradient(80%_120%_at_100%_100%,rgba(18,63,70,0.45)_0%,rgba(18,63,70,0)_50%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10"
+            className="relative isolate flex min-h-[420px] overflow-hidden max-sm:flex-col rounded-[24px] lg:min-h-[380px] xl:min-h-[360px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),radial-gradient(80%_120%_at_100%_100%,#EFFAF2_0%,rgba(239,250,242,0)_50%),linear-gradient(#FFFFFF,#FFFFFF)] ring-1 ring-slate-200/70 lg:items-center dark:bg-[radial-gradient(90%_120%_at_0%_0%,#12305C_0%,rgba(18,48,92,0)_60%),radial-gradient(80%_120%_at_100%_100%,rgba(18,63,70,0.45)_0%,rgba(18,63,70,0)_50%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10"
           >
-            {/* The story: under the headline and above the buttons on phones, behind the copy on larger screens */}
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 -z-10 h-[170px] max-sm:relative max-sm:inset-auto max-sm:order-2 max-sm:mx-3 max-sm:mt-4 sm:h-[220px] lg:inset-y-3 lg:left-auto lg:right-4 lg:h-auto lg:w-[calc(100%-570px)] xl:pl-[120px]">
-              <HeroRideScene key={heroRun} running={heroRunning} onEnded={handleHeroEnded} />
+            {/* The picture: today's steps ticked off beside a man at ease; under the headline on phones, beside the copy on larger screens */}
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 -z-10 h-[170px] max-sm:relative max-sm:inset-auto max-sm:order-2 max-sm:mx-3 max-sm:mt-4 sm:h-[220px] lg:inset-y-3 lg:left-auto lg:right-4 lg:h-auto lg:w-[calc(100%-570px)] xl:pl-0">
+              <HeroDepositArt />
             </div>
 
-            <div className="relative w-full min-w-0 max-sm:contents sm:p-10 sm:pb-[240px] lg:max-w-[560px] lg:py-6 xl:py-5">
+            <div className="relative w-full min-w-0 max-sm:contents sm:p-10 sm:pb-[240px] lg:max-w-[560px] lg:py-10 xl:py-9">
               <div className="max-sm:order-1 max-sm:px-5 max-sm:pt-5">
               <p className="text-[14px] font-medium text-slate-700 dark:text-slate-300">
                 {heroGreetingName ? t(heroGreetingKeys.withName, { name: heroGreetingName }) : t(heroGreetingKeys.generic)}
@@ -408,7 +392,7 @@ export function PreEnrollmentDashboard() {
               <PersonaNotice persona={persona} className="mt-4 max-w-[560px]" />
               </div>
 
-              <div className="mt-6 flex flex-col gap-3 max-sm:order-3 max-sm:mt-4 max-sm:px-5 max-sm:pb-5 sm:flex-row sm:items-center">
+              <div className="mt-6 flex flex-col gap-3 max-sm:order-3 max-sm:mt-4 max-sm:px-5 max-sm:pb-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-y-1">
                 {/* Primary: one-click enrollment */}
                 <button
                   type="button"
@@ -439,17 +423,18 @@ export function PreEnrollmentDashboard() {
                   <span className="block text-sm font-semibold leading-tight">{t('hero.start_enrollment')}</span>
                   <span className="mt-0.5 block text-[12px] leading-tight text-slate-500 dark:text-slate-400">{t('hero.time_note')}</span>
                 </button>
+                {/* Tertiary: a plain link that plays a short video about the plan */}
+                <button type="button" onClick={() => setVideoOpen(true)} className={`group inline-flex min-h-10 items-center gap-1.5 self-start whitespace-nowrap rounded-md text-sm font-semibold text-primary hover:underline sm:self-center dark:text-blue-300 ${bannerFocus}`}>
+                  <AppIcon icon={PlayCircle} />
+                  {t('hero.learn_enrollment')}
+                </button>
               </div>
             </div>
 
           </motion.section>
 
           {/* Why enroll now, ranked: the one-click setup leads, Ask Core AI sits beside it, two quick lessons follow, then an advisor */}
-          <section aria-labelledby="pre-dashboard-why">
-            <div className="mb-5 xl:mb-4">
-              <h2 id="pre-dashboard-why" className="text-[22px] font-bold leading-tight text-text-primary">{t('pre_dashboard.why_title')}</h2>
-              <p className="mt-1 text-[14px] leading-relaxed text-text-secondary md:whitespace-nowrap">{t('pre_dashboard.why_sub')}</p>
-            </div>
+          <section aria-label={t('pre_dashboard.why_title')}>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 xl:gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
               {/* Enrich financial learning: the lead card, opens Enrich in a new tab */}
@@ -472,8 +457,8 @@ export function PreEnrollmentDashboard() {
                   </span>
                   {/* Lines up with the title, not the badge, so the text reads as one block */}
                   <p className="mt-0.5 pl-[56px] text-[14px] leading-snug text-slate-700 dark:text-slate-200">{t('pre_dashboard.enrich_desc')}</p>
-                  {/* Same button as Start chatting on the Ask Core AI card */}
-                  <span className="ml-[56px] mt-5 inline-flex h-10 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(11,21,51,0.35)] dark:[background-color:color-mix(in_srgb,var(--color-primary)_78%,black)]" aria-hidden>
+                  {/* Secondary: the same white pill as Customize My Plan, so it doesn't compete with enrolling */}
+                  <span className="ml-[56px] mt-5 inline-flex h-10 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-slate-900 shadow-[0_8px_20px_-10px_rgba(11,21,51,0.3)] ring-1 ring-slate-200 transition-colors group-hover:bg-slate-50 dark:bg-slate-900 dark:text-white dark:ring-white/15 dark:group-hover:bg-slate-800" aria-hidden>
                     {t('pre_dashboard.enrich_cta')}
                     <AppIcon icon={ChevronRight} className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                   </span>
@@ -489,7 +474,7 @@ export function PreEnrollmentDashboard() {
               </Reveal>
 
               {/* Talk to an advisor: a whole card for one person, her quick tips, and one way to book */}
-              <Reveal delay={0.08} className="group relative isolate overflow-hidden rounded-[20px] bg-[radial-gradient(55%_110%_at_100%_0%,#FFF6E6_0%,rgba(255,246,230,0)_70%),linear-gradient(180deg,#FFFFFF_0%,#F8FAFD_100%)] p-5 text-left ring-1 ring-slate-200/70 md:col-span-2 xl:col-span-3 dark:bg-[radial-gradient(55%_110%_at_100%_0%,rgba(245,158,11,0.08)_0%,rgba(245,158,11,0)_70%),linear-gradient(180deg,#0E1738_0%,#0B1436_100%)] dark:ring-white/10">
+              <Reveal delay={0.08} className="group relative isolate overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,#FFFFFF_0%,#F8FAFD_100%)] p-5 text-left ring-1 ring-slate-200/70 md:col-span-2 xl:col-span-3 dark:bg-[linear-gradient(180deg,#0E1738_0%,#0B1436_100%)] dark:ring-white/10">
                 <AdvisorCard cap={cap} onBook={() => setAdvisorModalOpen(true)} />
               </Reveal>
             </div>
@@ -498,6 +483,15 @@ export function PreEnrollmentDashboard() {
       </div>
 
       {advisorModalOpen && <AdvisorModal onClose={() => setAdvisorModalOpen(false)} />}
+      {videoOpen && (
+        <PlanVideoModal
+          onClose={() => setVideoOpen(false)}
+          onEnroll={() => {
+            setVideoOpen(false)
+            navigate('/enrollment/quick')
+          }}
+        />
+      )}
     </AnimatedPage>
   )
 }
