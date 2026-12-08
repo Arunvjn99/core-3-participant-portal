@@ -21,6 +21,7 @@ export function useTrackedTransactions() {
   return useMemo(
     () =>
       items
+        .filter((tx) => !tx.cancelledAt)
         .map((tx) => ({ tx, timeline: buildTimeline(tx, now) }))
         .filter(({ timeline }) => !timeline.complete || now - timeline.expectedAt < KEEP_COMPLETED_MS)
         .sort((a, b) => Number(a.timeline.complete) - Number(b.timeline.complete) || b.tx.submittedAt - a.tx.submittedAt),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, Gauge, Headset, Landmark, Lightbulb, Minus, Plus, Search, SlidersHorizontal, Target, X } from 'lucide-react'
@@ -479,8 +479,6 @@ export function InvestmentsEditor({ value, onChange, onScreenChange, ctx }: { va
   const [adding, setAdding] = useState(false)
   /** The plan settings stay folded away until asked for */
   const [showMore, setShowMore] = useState(() => value.autoRebalance || value.sdb)
-  /** Connect With an Advisor: picked here, booked in the advisor window; the mix itself stays as it is until the call */
-  const [advisorPick, setAdvisorPick] = useState(false)
   /** A next screen that takes this panel's place (never a popup on top): booking a call, one source's funds, or the fund lineup */
   const [screen, setScreen] = useState<'advisor' | 'source' | 'lineup' | null>(null)
   /** How far a booking has got on the advisor screen */
@@ -498,12 +496,14 @@ export function InvestmentsEditor({ value, onChange, onScreenChange, ctx }: { va
     return () => onScreenChange?.(false)
   }, [quiz, screen, onScreenChange])
   useEffect(() => {
+    // A next screen or the questionnaire takes focus on its title; coming back returns it to what opened it
+    if (quiz) return void document.getElementById('risk-inline-title')?.focus()
     if (screen) screenTitle.current?.focus()
     else if (returnTo.current) {
       document.getElementById(returnTo.current)?.focus()
       returnTo.current = null
     }
-  }, [screen])
+  }, [screen, quiz])
   const openScreen = (next: 'advisor' | 'source' | 'lineup', from: string) => {
     returnTo.current = from
     if (next === 'advisor') setBookView('list')
@@ -515,17 +515,24 @@ export function InvestmentsEditor({ value, onChange, onScreenChange, ctx }: { va
   const src = sources.includes(pick) ? pick : (sources[0] ?? 'preTax')
   const rows = sourceRows(value, src)
   const total = rowsTotal(rows)
-  const approaches: { value: InvestMode | 'advisor'; title: string; desc: string }[] = [
-    { value: 'plan_selected', title: t('enrollment.core.ed.mode_plan'), desc: t('enrollment.core.ed.mode_plan_d') },
-    { value: 'risk_style', title: t('enrollment.core.ed.mode_risk'), desc: t('enrollment.core.ed.mode_risk_d') },
-    { value: 'own', title: t('enrollment.core.ed.mode_own'), desc: t('enrollment.core.ed.mode_own_d') },
-    { value: 'advisor', title: t('enrollment.core.ed.mode_advisor'), desc: t('enrollment.core.ed.mode_advisor_d') },
+  /** In the order most people should take them: the plan's own investments (the default, and what most people keep),
+   * then their own mix, then matching a risk level */
+  const approaches: { value: InvestMode; title: string; desc: string; rank: 'primary' | 'secondary' | 'tertiary' }[] = [
+    { value: 'plan_selected', title: t('enrollment.core.ed.mode_plan'), desc: t('enrollment.core.ed.mode_plan_d'), rank: 'primary' },
+    { value: 'own', title: t('enrollment.core.ed.mode_own'), desc: t('enrollment.core.ed.mode_own_d'), rank: 'secondary' },
+    { value: 'risk_style', title: t('enrollment.core.ed.mode_risk'), desc: t('enrollment.core.ed.mode_risk_d'), rank: 'tertiary' },
   ]
+  const openQuiz = (from: string) => {
+    returnTo.current = from
+    setQuiz(true)
+  }
   const setMode = (m: InvestMode) => {
+    if (m === value.mode) return
+    // Match My Risk Level needs an answer first: it opens the questions, and the choice changes only once they're
+    // answered, so backing out of them leaves the mix as it was
+    if (m === 'risk_style' && !value.riskStyle) return openQuiz('invest-opt-risk_style')
     // Custom Mix starts from what each source holds now
-    onChange({ ...value, mode: m, ownRows: m === 'own' && value.mode !== 'own' ? (Object.fromEntries(SOURCE_KEYS.map((k) => [k, sourceRows(value, k).map((r) => ({ ...r }))])) as Election['ownRows']) : value.ownRows })
-    // Matching a risk level always starts with the questionnaire
-    if (m === 'risk_style' && value.mode !== 'risk_style') setQuiz(true)
+    onChange({ ...value, mode: m, ownRows: m === 'own' ? (Object.fromEntries(SOURCE_KEYS.map((k) => [k, sourceRows(value, k).map((r) => ({ ...r }))])) as Election['ownRows']) : value.ownRows })
   }
   const setRows = (next: Election['ownRows'][SourceKey]) => onChange({ ...value, ownRows: { ...value.ownRows, [src]: next } })
   const setPct = (ticker: string, pct: number) => setRows(value.ownRows[src].map((r) => (r.ticker === ticker ? { ...r, pct: clamp(Math.round(pct), 0, 100) } : r)))
@@ -614,7 +621,7 @@ export function InvestmentsEditor({ value, onChange, onScreenChange, ctx }: { va
         type="button"
         id="invest-see-lineup"
         onClick={() => openScreen('lineup', 'invest-see-lineup')}
-        className="inline-flex items-center gap-1 rounded-md text-[13px] font-semibold text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300"
+        className="inline-flex min-h-9 items-center gap-1 rounded-md text-[13px] font-semibold text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300"
       >
         {t('enrollment.core.ed.see_lineup')}
         <ChevronRight className="h-4 w-4" aria-hidden />
@@ -627,7 +634,8 @@ export function InvestmentsEditor({ value, onChange, onScreenChange, ctx }: { va
   const quizRow = (
     <button
       type="button"
-      onClick={() => setQuiz(true)}
+      id="invest-quiz"
+      onClick={() => openQuiz('invest-quiz')}
       className="flex w-full items-center gap-3 rounded-xl bg-blue-50/60 px-3.5 py-2.5 text-left ring-1 ring-blue-100 transition-colors hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:bg-blue-500/10 dark:ring-blue-400/20 dark:hover:bg-blue-500/15"
     >
       <Target className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden />
@@ -658,7 +666,7 @@ export function InvestmentsEditor({ value, onChange, onScreenChange, ctx }: { va
     </button>
   )
 
-  const OPTION_ICON = { plan_selected: Landmark, own: SlidersHorizontal, risk_style: Gauge, advisor: Headset } as const
+  const OPTION_ICON = { plan_selected: Landmark, own: SlidersHorizontal, risk_style: Gauge } as const
 
   /** Whether the mix adds up: a short status beside the title */
   const status =
@@ -875,17 +883,33 @@ export function InvestmentsEditor({ value, onChange, onScreenChange, ctx }: { va
     </ul>
   )
 
-  const picked = advisorPick ? 'advisor' : value.mode
+  const picked = value.mode
 
-  /** The four ways to invest, side by side: an icon, the name and what it means in one line */
+  /** A radio group: Tab lands on the chosen option, arrows move between them, Space or Enter picks. Arrows only move
+   * focus, so passing over Match My Risk Level never opens its questions by surprise. */
+  const onOptionKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const list = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]'))
+    const i = list.indexOf(document.activeElement as HTMLElement)
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]
+    const next = step !== undefined ? (i + step + list.length) % list.length : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : null
+    if (i < 0 || next === null) return
+    e.preventDefault()
+    list[next].focus()
+  }
+
+  /** The three ways to invest as one radio group, weighted like the page's buttons: Plan Level Investments first and
+   * largest, Customize on Your Own as a plain card, Match My Risk Level as a quiet row with no card.
+   * Whichever is chosen wears the soft tint, the thin blue edge and the filled dot. Talking to an advisor opens its own
+   * screen, so it sits under the list as a link rather than as a fourth choice. */
   const approachField = (
     <section aria-labelledby="invest-approach-title">
       <h3 id="invest-approach-title" className={sectionTitle}>{t('enrollment.core.ed.approach')}</h3>
       <p className={cn(hint, 'mt-0.5')}>{t('enrollment.core.ed.approach_sub')}</p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="invest-approach-title">
-        {approaches.map(({ value: m, title, desc }) => {
+      <div className="mt-3 grid gap-2" role="radiogroup" aria-labelledby="invest-approach-title" onKeyDown={onOptionKey}>
+        {approaches.map(({ value: m, title, desc, rank }) => {
           const on = picked === m
           const Icon = OPTION_ICON[m]
+          const quiet = rank === 'tertiary'
           return (
             <button
               key={m}
@@ -893,35 +917,52 @@ export function InvestmentsEditor({ value, onChange, onScreenChange, ctx }: { va
               type="button"
               role="radio"
               aria-checked={on}
-              onClick={() => {
-                setAdvisorPick(m === 'advisor')
-                if (m === 'advisor') openScreen('advisor', 'invest-opt-advisor')
-                else setMode(m)
-              }}
+              aria-labelledby={`invest-opt-${m}-t`}
+              aria-describedby={`invest-opt-${m}-d`}
+              tabIndex={on ? 0 : -1}
+              onClick={() => setMode(m)}
               className={cn(
-                'group/opt relative flex h-full flex-col items-start rounded-2xl p-3.5 text-left ring-1 transition-[box-shadow,background-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+                'flex w-full items-center gap-3 rounded-xl text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 motion-reduce:transition-none dark:focus-visible:outline-blue-300',
+                'px-3.5', rank === 'primary' ? 'py-3.5' : quiet ? 'py-2.5' : 'py-3',
+                // Chosen: a soft tint, a thin blue edge and the filled dot; the strong outline is kept for keyboard focus alone
                 on
-                  ? 'bg-blue-50/70 ring-2 ring-blue-600 dark:bg-blue-500/10 dark:ring-blue-400'
-                  : 'bg-white ring-slate-200 hover:bg-slate-50/80 hover:ring-slate-300 dark:bg-transparent dark:ring-gray-700 dark:hover:bg-white/[0.03] dark:hover:ring-gray-600',
+                  ? 'bg-blue-50/70 ring-1 ring-blue-400 dark:bg-blue-500/10 dark:ring-blue-400/60'
+                  : quiet
+                    ? 'hover:bg-slate-50 dark:hover:bg-white/[0.03]'
+                    : 'bg-white ring-1 ring-slate-200 hover:bg-slate-50 hover:ring-slate-300 dark:bg-transparent dark:ring-white/10 dark:hover:bg-white/[0.03] dark:hover:ring-white/20',
               )}
             >
-              {/* Icon, with a check once chosen */}
-              <span className="flex w-full items-start">
-                <span className={cn('relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors', on ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 group-hover/opt:bg-slate-200/70 dark:bg-white/10 dark:text-gray-300')} aria-hidden>
+              {quiet ? (
+                <Icon className={cn('mx-2.5 h-4 w-4 shrink-0', on ? 'text-blue-700 dark:text-blue-200' : 'text-slate-500 dark:text-gray-400')} aria-hidden />
+              ) : (
+                <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors', on ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-200' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-gray-300')} aria-hidden>
                   <Icon className="h-[18px] w-[18px]" />
-                  {on && (
-                    <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-white ring-2 ring-blue-600 dark:bg-gray-900 dark:ring-blue-400">
-                      <Check className="h-2.5 w-2.5 text-blue-600 dark:text-blue-300" strokeWidth={3.5} />
-                    </span>
-                  )}
                 </span>
+              )}
+              <span className={cn('min-w-0 flex-1', quiet && 'flex flex-wrap items-baseline gap-x-1.5')}>
+                <span id={`invest-opt-${m}-t`} className={cn('font-semibold leading-tight text-slate-900 dark:text-white', rank === 'primary' ? 'text-[15px]' : quiet ? 'text-[13px]' : 'text-[14px]', !quiet && 'block')}>{title}</span>
+                <span id={`invest-opt-${m}-d`} className={cn('text-[12px] leading-snug text-slate-600 dark:text-gray-300', quiet ? 'inline' : 'mt-0.5 block')}>{desc}</span>
               </span>
-              <span className="mt-3 text-[14px] font-semibold leading-tight text-slate-900 dark:text-white">{title}</span>
-              <span className="mt-1 text-[12px] leading-snug text-slate-500 dark:text-gray-400">{desc}</span>
+              <span className={cn('flex shrink-0 items-center justify-center rounded-full border-2 transition-colors', quiet ? 'h-[18px] w-[18px]' : 'h-5 w-5', on ? 'border-blue-600 dark:border-blue-400' : 'border-slate-300 dark:border-gray-500')} aria-hidden>
+                {on && <span className={cn('rounded-full bg-blue-600 dark:bg-blue-400', quiet ? 'h-2 w-2' : 'h-2.5 w-2.5')} />}
+              </span>
             </button>
           )
         })}
       </div>
+      <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-600 dark:text-gray-300">
+        <Headset className="h-4 w-4 shrink-0 text-slate-500 dark:text-gray-400" aria-hidden />
+        {t('enrollment.core.ed.advisor_prompt')}
+        <button
+          type="button"
+          id="invest-opt-advisor"
+          onClick={() => openScreen('advisor', 'invest-opt-advisor')}
+          className="inline-flex min-h-9 items-center gap-0.5 rounded-md font-semibold text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300"
+        >
+          {t('enrollment.core.ed.mode_advisor')}
+          <ChevronRight className="h-4 w-4" aria-hidden />
+        </button>
+      </p>
     </section>
   )
 
@@ -1005,23 +1046,19 @@ export function InvestmentsEditor({ value, onChange, onScreenChange, ctx }: { va
     )
   }
 
-  // The four options, then what the chosen one means for your money; plan settings folded underneath
+  // The three options, then what the chosen one means for your money; plan settings folded underneath
   return (
     <div className="space-y-5">
       {approachField}
-      {!advisorPick && (
-        <section aria-labelledby="invest-details-title" className="rounded-2xl bg-slate-50 p-4 dark:bg-white/[0.04]">
-          <h3 id="invest-details-title" className={sectionTitle}>{picked === 'own' ? t('enrollment.core.ed.details_own') : t('enrollment.core.ed.details_mix')}</h3>
-          {picked === 'own' && <p className={cn(hint, 'mt-0.5')}>{t('enrollment.core.ed.sources_hint_own')}</p>}
-          <div className="mt-3">{details}</div>
-        </section>
-      )}
-      {!advisorPick && (
-        <div>
-          {fold(showMore, () => setShowMore((v) => !v), t('enrollment.core.ed.more_options'), `${t('plan.inv.auto_rebalance')} · ${t('plan.inv.sdb')}`, 'invest-more')}
-          {showMore && settings}
-        </div>
-      )}
+      <section aria-labelledby="invest-details-title" className="rounded-2xl bg-slate-50 p-4 dark:bg-white/[0.04]">
+        <h3 id="invest-details-title" className={sectionTitle}>{picked === 'own' ? t('enrollment.core.ed.details_own') : t('enrollment.core.ed.details_mix')}</h3>
+        {picked === 'own' && <p className={cn(hint, 'mt-0.5')}>{t('enrollment.core.ed.sources_hint_own')}</p>}
+        <div className="mt-3">{details}</div>
+      </section>
+      <div>
+        {fold(showMore, () => setShowMore((v) => !v), t('enrollment.core.ed.more_options'), `${t('plan.inv.auto_rebalance')} · ${t('plan.inv.sdb')}`, 'invest-more')}
+        {showMore && settings}
+      </div>
     </div>
   )
 }

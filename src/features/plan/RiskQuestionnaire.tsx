@@ -192,7 +192,7 @@ function InlineQuestionnaire({ onClose, onComplete }: { onClose: () => void; onC
         >
           <AppIcon icon={ChevronLeft} size="secondary" />
         </button>
-        <h3 id="risk-inline-title" className="flex-1 text-[16px] font-semibold text-slate-900 dark:text-white">{t('plan.risk.inline_title')}</h3>
+        <h3 id="risk-inline-title" tabIndex={-1} className="flex-1 text-[16px] font-semibold text-slate-900 outline-none dark:text-white">{t('plan.risk.inline_title')}</h3>
         {stage === 'questions' && consented && (
           <span className={cn('text-[12px] font-semibold tabular-nums', answered === total ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400')}>
             {t('plan.risk.answered', { n: answered, total })}

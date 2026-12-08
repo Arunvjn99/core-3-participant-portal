@@ -9,7 +9,7 @@ export function useFeeReport() {
 
   return useMemo(() => {
     const serviceFees = tracked
-      .filter((tx) => SERVICE_FEES[tx.type] && new Date(tx.submittedAt).getFullYear() === year)
+      .filter((tx) => !tx.cancelledAt && SERVICE_FEES[tx.type] && new Date(tx.submittedAt).getFullYear() === year)
       .map((tx) => ({ id: tx.id, type: tx.type, amount: SERVICE_FEES[tx.type], at: tx.submittedAt }))
       .sort((a, b) => b.at - a.at)
     return { year, balance: PARTICIPANT_BALANCE, report: computeFeeReport({ balance: PARTICIPANT_BALANCE, holdings: HOLDINGS, admin: ADMIN_FEES, serviceFees }) }

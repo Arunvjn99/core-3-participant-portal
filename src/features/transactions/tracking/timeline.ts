@@ -1,4 +1,4 @@
-import { stagesFor, type PayoutMethod, type TrackedType } from './stages'
+import { nextMarketClose, stagesFor, type PayoutMethod, type TrackedType } from './stages'
 
 export interface TrackedTransaction {
   id: string
@@ -9,7 +9,17 @@ export interface TrackedTransaction {
   description: string
   method?: PayoutMethod
   submittedAt: number
+  /** i18n key for the description; shown instead of `description` when present */
+  labelKey?: string
+  /** Tracking number shown to the participant, e.g. LN-7K3F9A */
+  ref?: string
+  /** Where status updates go */
+  alerts?: AlertChannel[]
+  /** Set when the participant cancels before the request is processed */
+  cancelledAt?: number
 }
+
+export type AlertChannel = 'email' | 'text'
 
 export type StepState = 'done' | 'current' | 'upcoming'
 
@@ -38,7 +48,9 @@ const HOUR = 3_600_000
  */
 export function buildTimeline(tx: TrackedTransaction, now: number = Date.now()): TransactionTimeline {
   const defs = stagesFor(tx.type, tx.method)
-  const reached = defs.map((d) => tx.submittedAt + d.atHours * HOUR <= now)
+  const close = nextMarketClose(tx.submittedAt).getTime()
+  const atOf = (d: (typeof defs)[number]) => (d.afterClose != null ? close + d.afterClose * HOUR : tx.submittedAt + d.atHours * HOUR)
+  const reached = defs.map((d) => atOf(d) <= now)
   const lastReached = reached.lastIndexOf(true)
   const complete = lastReached === defs.length - 1
   const currentIndex = Math.max(lastReached, 0)
@@ -46,7 +58,7 @@ export function buildTimeline(tx: TrackedTransaction, now: number = Date.now()):
   const steps = defs.map((d, i): TimelineStep => ({
     key: d.key,
     detailKey: d.detailKey,
-    at: tx.submittedAt + d.atHours * HOUR,
+    at: atOf(d),
     state: i < currentIndex || (complete && i === currentIndex) ? 'done' : i === currentIndex ? 'current' : 'upcoming',
   }))
 

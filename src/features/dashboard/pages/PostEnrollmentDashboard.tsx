@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useTheme } from '@/core/hooks/useTheme'
 import { AnimatedPage } from '@/design-system/motion/AnimatedPage'
-import { LEARNING_CARD_BG, LearningHubArt } from '../components/LearningHubArt'
+import { LIBRARY_CARD_BG, LibraryArt } from '../components/LearningHubArt'
 import {
   TrendingUp,
   ArrowLeftRight,
@@ -39,6 +39,8 @@ import { PremiumBalanceChart } from '@/features/dashboard/components/PremiumBala
 import { useEnrollment } from '@/core/hooks/useEnrollment'
 import { useElectionsStore } from '@/features/plan/electionsStore'
 import { PLANS, allHoldings, byAssetClass, weightedReturn } from '@/features/portfolio/portfolioData'
+import { loanAvailability, usd, withdrawalOptions } from '@/features/transactions/tx/txData'
+import { useParticipantAge } from '@/features/transactions/tx/txFlowStore'
 import { ASSUMED_INFLATION, annualEmployerMatch, missedEmployerMatch, projectBalance, retirementIncome } from '@/features/enrollment/enrollmentMath'
 import { getGrowthRate } from '@/lib/retirementCalculations'
 import { getAppDateLocale } from '@/lib/dateLocale'
@@ -89,8 +91,8 @@ const CARD_TONES = {
   plain: 'bg-surface-card ring-1 ring-slate-200/70 dark:ring-white/10',
   /** Same wash as the Enrich card */
   blue: 'bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),radial-gradient(70%_130%_at_100%_100%,#DCE1FB_0%,rgba(220,225,251,0)_65%),linear-gradient(#F8F9FE,#F8F9FE)] ring-1 ring-slate-200/70 dark:bg-[radial-gradient(90%_120%_at_0%_0%,#12305C_0%,rgba(18,48,92,0)_60%),radial-gradient(70%_130%_at_100%_100%,#262F86_0%,rgba(38,47,134,0)_65%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10',
-  /** One smooth periwinkle wash matching the coin image: strongest at the right where the image sits, fading evenly to the card's base at the left */
-  coin: `${LEARNING_CARD_BG} ring-1 ring-indigo-200/50 dark:ring-white/10`,
+  /** The Learning Hub book art's own pale blue, so the image blends in wherever it lands */
+  library: `${LIBRARY_CARD_BG} ring-1 ring-slate-200/70 dark:ring-white/10`,
   /** Same wash as the Ask Core AI card */
   sky: 'bg-[linear-gradient(180deg,#EAF2FF_0%,#F6F9FF_100%)] ring-1 ring-blue-100 dark:bg-[linear-gradient(180deg,rgba(59,130,246,0.16)_0%,rgba(15,23,42,1)_100%)] dark:ring-blue-400/20',
   /** Same green corner as the banner */
@@ -326,14 +328,14 @@ function RolloverPrompt() {
   return (
     <section
       aria-labelledby="rollover-title"
-      className="mb-3 flex flex-col gap-4 rounded-[20px] bg-[linear-gradient(180deg,#EAF2FF_0%,#F6F9FF_100%)] px-5 py-4 ring-1 ring-blue-100 sm:flex-row sm:items-center dark:bg-[linear-gradient(180deg,rgba(59,130,246,0.16)_0%,rgba(15,23,42,1)_100%)] dark:ring-blue-400/20"
+      className="mb-3 flex flex-col gap-3 rounded-[20px] bg-[linear-gradient(180deg,#EAF2FF_0%,#F6F9FF_100%)] px-5 py-3 ring-1 ring-blue-100 sm:flex-row sm:items-center dark:bg-[linear-gradient(180deg,rgba(59,130,246,0.16)_0%,rgba(15,23,42,1)_100%)] dark:ring-blue-400/20"
     >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-primary shadow-[0_1px_2px_rgba(11,21,51,0.06)] ring-1 ring-blue-100 dark:bg-white/10 dark:text-blue-300 dark:ring-white/10" aria-hidden>
-        <ArrowLeftRight className="h-5 w-5" />
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-primary shadow-[0_1px_2px_rgba(11,21,51,0.06)] ring-1 ring-blue-100 dark:bg-white/10 dark:text-blue-300 dark:ring-white/10" aria-hidden>
+        <ArrowLeftRight className="h-[18px] w-[18px]" />
       </span>
       <div className="min-w-0 flex-1">
-        <h2 id="rollover-title" className="text-[16px] font-bold leading-tight text-text-primary">{t('postDashboard.rollover_title')}</h2>
-        <p className="mt-1 text-[14px] leading-snug text-slate-700 dark:text-slate-300">
+        <h2 id="rollover-title" className="text-[15px] font-bold leading-tight text-text-primary">{t('postDashboard.rollover_title')}</h2>
+        <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-300">
           {rollable.length > 0 ? (
             <Trans
               i18nKey="postDashboard.rollover_body_known"
@@ -347,14 +349,14 @@ function RolloverPrompt() {
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Link to="/transactions/rollover" className={`group ${PILL_SECONDARY} h-10 px-5 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}>
+        <Link to="/transactions/rollover" className={`group ${PILL_SECONDARY} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}>
           {t('postDashboard.rollover_cta')}
           <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
         </Link>
         <button
           type="button"
           onClick={dismiss}
-          className="inline-flex h-10 items-center rounded-full px-4 text-[14px] font-semibold text-slate-700 transition-colors hover:bg-white/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+          className="inline-flex h-9 items-center rounded-full px-3 text-[13px] font-semibold text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
         >
           {t('postDashboard.rollover_later')}
         </button>
@@ -499,6 +501,10 @@ export default function PostEnrollmentDashboard() {
   // The plan's loans, worked out from their records: one shows in full, two or more as rows with a total
   const loans = useMemo(() => activeLoans(), [])
   const loansTotal = loans.reduce((sum, l) => sum + l.balance, 0)
+  // Quick action figures come from the same place as the Transaction Center's
+  const participantAge = useParticipantAge()
+  const canBorrow = useMemo(() => loanAvailability().available, [])
+  const canWithdraw = useMemo(() => Math.max(0, ...withdrawalOptions(participantAge).filter((o) => o.eligible).map((o) => o.max)), [participantAge])
 
   const riskDot: Record<typeof data.riskLevel, string> = {
     conservative: 'bg-emerald-500',
@@ -531,8 +537,8 @@ export default function PostEnrollmentDashboard() {
   }, [holdings, t, locale])
 
   const quickActions: { Icon: IconType; title: string; sub: string; hint: string; href: string; tone: keyof typeof CHIP_TONES }[] = [
-    { Icon: HandCoins, title: t('dashboard.takeLoan'), sub: t('transactions.qa_loan_sub'), hint: t('postDashboard.take_loan_hint'), href: '/transactions/loan', tone: 'blue' },
-    { Icon: DollarSign, title: t('dashboard.withdrawMoney'), sub: t('transactions.qa_withdraw_sub'), hint: t('postDashboard.withdraw_hint'), href: '/transactions/withdrawal', tone: 'emerald' },
+    { Icon: HandCoins, title: t('dashboard.takeLoan'), sub: t('postDashboard.loan_sub', { amount: usd(canBorrow) }), hint: t('postDashboard.take_loan_hint'), href: '/transactions/loan', tone: 'blue' },
+    { Icon: DollarSign, title: t('dashboard.withdrawMoney'), sub: t('postDashboard.withdraw_sub', { amount: usd(canWithdraw) }), hint: t('postDashboard.withdraw_hint'), href: '/transactions/withdrawal', tone: 'emerald' },
     { Icon: ArrowLeftRight, title: t('dashboard.transferFunds'), sub: t('transactions.qa_transfer_sub'), hint: t('postDashboard.transfer_hint'), href: '/transactions/transfer', tone: 'blue' },
     { Icon: RefreshCcw, title: t('dashboard.rollOver'), sub: t('transactions.qa_rollover_sub'), hint: t('postDashboard.rollover_hint'), href: '/transactions/rollover', tone: 'emerald' },
   ]
@@ -668,7 +674,7 @@ export default function PostEnrollmentDashboard() {
                 </span>
               </Link>
 
-              <Link to="/retirement-goal" className={`group mt-3 h-10 w-full gap-2 text-[14px] ${PILL_PRIMARY}`}>
+              <Link to="/retirement-goal" className={`group mx-auto mt-3 gap-1.5 ${PILL_PRIMARY}`}>
                 <Calculator className="h-4 w-4" aria-hidden />
                 {t('dashboard.launchSimulator')}
                 <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
@@ -711,15 +717,15 @@ export default function PostEnrollmentDashboard() {
           <div className="mt-3 flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,13fr)_minmax(0,7fr)]">
             <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
               <div className="order-1 grid min-w-0 lg:order-none">
-                  {/* Financial wellness library: the Enrich card's look and illustration, as on the pre-enrollment dashboard */}
-                    <SpecCard tone="coin" flat className="group relative isolate flex min-h-[168px] overflow-hidden">
+                  {/* Financial wellness library: a glass coin over an open book (the Enrich card keeps the coin on its pedestal) */}
+                    <SpecCard tone="library" flat className="group relative isolate flex min-h-[168px] overflow-hidden">
                       <div className="relative z-10 flex flex-1 flex-col items-start sm:max-w-[56%]">
-                        <div className="flex items-center gap-2.5">
-                          <TitleBadge Icon={GraduationCap} color="bg-blue-600" />
-                          <h2 className="text-[16px] font-bold text-text-primary">{t('dashboard.learningHub')}</h2>
-                        </div>
-                        <h3 className="mt-3 text-[20px] font-bold leading-tight text-slate-900 dark:text-white">{t('enrich.subtitle')}</h3>
-                        <p className="mb-4 mt-1.5 max-w-[380px] text-[14px] leading-relaxed text-slate-600 dark:text-slate-300">
+                        <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                          <GraduationCap className="h-3.5 w-3.5" aria-hidden />
+                          {t('dashboard.learningHub')}
+                        </h2>
+                        <h3 className="mt-1.5 text-[18px] font-bold leading-tight text-slate-900 dark:text-white">{t('enrich.subtitle')}</h3>
+                        <p className="mb-4 mt-1 max-w-[380px] text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
                           {t('enrich.intro')}
                         </p>
                         <Link to="/enrich" className={`group/cta mt-auto ${PILL_SECONDARY}`}>
@@ -728,9 +734,7 @@ export default function PostEnrollmentDashboard() {
                         </Link>
                       </div>
 
-                      {/* Coins and notes, cut out of their backdrop and larger than the card, with their own gentle
-                          looping motion: they sit just inside the top edge, the notes run off the bottom and right */}
-                      <LearningHubArt />
+                      <LibraryArt />
                     </SpecCard>
               </div>
               <div className="order-3 grid min-w-0 lg:order-none">
@@ -745,15 +749,15 @@ export default function PostEnrollmentDashboard() {
                           <Link
                             key={tile.title}
                             to={tile.href}
-                            className="group flex flex-col justify-center px-5 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary dark:hover:bg-white/5"
+                            className="group flex flex-col justify-center px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary dark:hover:bg-white/5"
                           >
-                            <span className="flex items-center justify-between">
-                              <IconChip Icon={tile.Icon} tone={tile.tone} />
-                              <ChevronRight className="-mr-1 h-4 w-4 text-text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+                            <span className="flex items-center gap-2">
+                              <IconChip Icon={tile.Icon} tone={tile.tone} small />
+                              <span className="min-w-0 flex-1 text-[14px] font-bold leading-tight text-text-primary">{tile.title}</span>
+                              <ChevronRight className="-mr-1 h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
                             </span>
-                            <p className="mt-3 text-[14px] font-bold leading-tight text-text-primary">{tile.title}</p>
-                            <p className="mt-1 text-[13px] font-medium text-primary dark:text-blue-300">{tile.sub}</p>
-                            <p className="mt-0.5 text-[12px] text-text-secondary">{tile.hint}</p>
+                            <p className="mt-1.5 text-[13px] font-medium text-primary dark:text-blue-300">{tile.sub}</p>
+                            <p className="text-[12px] leading-snug text-text-secondary">{tile.hint}</p>
                           </Link>
                         ))}
                       </div>
@@ -878,24 +882,21 @@ export default function PostEnrollmentDashboard() {
               <div className="order-2 grid min-w-0 lg:order-none">
                   {/* Your Advisor: the plan widget's wash, a face, years of experience in the corner */}
                   <SpecCard tone="warm">
-                    <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <AdvisorAvatar />
                       <div className="min-w-0">
                         <p className="text-[10px] font-semibold uppercase tracking-widest text-text-secondary">{t('dashboard.yourAdvisor')}</p>
-                        <h3 className="mt-0.5 text-[18px] font-bold leading-tight text-text-primary">Sarah Jenkins</h3>
-                        <p className="mt-0.5 text-[13px] text-slate-600 dark:text-slate-300">{t('postDashboard.advisor_title_role')}</p>
+                        <h3 className="mt-0.5 text-[17px] font-bold leading-tight text-text-primary">Sarah Jenkins</h3>
+                        <p className="mt-0.5 text-[12px] text-slate-600 dark:text-slate-300">
+                          {`${t('postDashboard.advisor_title_role')} · ${t('pre_dashboard.advisor_years', { years: 12 })}`}
+                        </p>
                       </div>
                     </div>
-                      <span className="shrink-0 whitespace-nowrap rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200 dark:bg-white/10 dark:text-slate-200 dark:ring-white/15">
-                        {t('pre_dashboard.advisor_years', { years: 12 })}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    <p className="mt-2.5 text-[12.5px] leading-relaxed text-slate-600 dark:text-slate-300">
                       {t('postDashboard.advisor_bio')}
                     </p>
                     {/* One way in: the adviser page holds both messages and booking a call */}
-                    <Link to="/advisor" className={`mt-3 w-full whitespace-nowrap ${PILL_SECONDARY}`}>
+                    <Link to="/advisor" className={`mt-3 whitespace-nowrap ${PILL_SECONDARY}`}>
                       <AppIcon icon={MessagesSquare} />
                       {t('postDashboard.advisor_cta', { name: 'Sarah' })}
                     </Link>
@@ -911,17 +912,17 @@ export default function PostEnrollmentDashboard() {
                       </div>
                       <span className="text-[12px] font-medium text-text-secondary">{t('postDashboard.actions_count', { count: Math.min(nextActions.length, 2) })}</span>
                     </div>
-                    <ul className="flex flex-1 flex-col gap-3">
+                    <ul className="flex flex-1 flex-col gap-2">
                       {nextActions.slice(0, 2).map((action) => {
                         const ActionIcon = NEXT_ACTION_ICONS[action.id]
                         return (
                           <li key={action.id} className="flex flex-1">
                             <Link
                               to={action.href}
-                              className={`group flex w-full items-center gap-3 rounded-2xl border p-4 transition-shadow hover:shadow-[0_6px_16px_-10px_rgba(11,21,51,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${action.required ? 'border-status-danger/20 bg-status-danger-bg' : 'border-border-default bg-surface-elevated'}`}
+                              className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ring-slate-200/80 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:ring-white/10 dark:hover:bg-white/5"
                             >
-                              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${action.required ? 'bg-status-danger/15 text-status-danger' : 'bg-surface-page text-text-secondary'}`} aria-hidden>
-                                <ActionIcon className="h-5 w-5" />
+                              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${action.required ? 'bg-status-danger/15 text-status-danger' : 'bg-surface-page text-text-secondary'}`} aria-hidden>
+                                <ActionIcon className="h-4 w-4" />
                               </span>
                               <span className="min-w-0 flex-1">
                                 <span className="flex flex-wrap items-center gap-2">
@@ -930,7 +931,7 @@ export default function PostEnrollmentDashboard() {
                                     <span className="rounded bg-status-danger/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-status-danger">{t('postDashboard.badge_required')}</span>
                                   )}
                                 </span>
-                                <span className="mt-1 block text-[12px] text-text-secondary">{t(`next_actions.${action.id}_sub`, action.values)}</span>
+                                <span className="mt-0.5 block text-[12px] leading-snug text-text-secondary">{t(`next_actions.${action.id}_sub`, action.values)}</span>
                               </span>
                               <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
                             </Link>
@@ -939,9 +940,9 @@ export default function PostEnrollmentDashboard() {
                       })}
                       {/* With fewer than two to do, things already settled fill the space, marked done */}
                       {doneActions.slice(0, Math.max(0, 2 - nextActions.length)).map((id: DoneActionId) => (
-                        <li key={id} className="flex flex-1 items-center gap-3 rounded-2xl border border-border-default bg-surface-elevated p-4">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-status-success-bg text-status-success" aria-hidden>
-                            <Check className="h-5 w-5" />
+                        <li key={id} className="flex flex-1 items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ring-slate-200/80 dark:ring-white/10">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-status-success-bg text-status-success" aria-hidden>
+                            <Check className="h-4 w-4" />
                           </span>
                           <span className="min-w-0 flex-1 text-[13px] text-text-secondary">{t(`next_actions.done_${id}`)}</span>
                         </li>

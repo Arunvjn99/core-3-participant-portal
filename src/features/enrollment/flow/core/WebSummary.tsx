@@ -122,16 +122,17 @@ export function WebSummary(p: WebSummaryProps) {
           { label: t('enrollment.core.web.kpi_you'), value: p.money(ofYear(yearlyYou)), sub: periodWord },
           { label: t('enrollment.core.web.kpi_employer'), value: `+${p.money(ofYear(p.match))}`, sub: periodWord, tone: 'text-emerald-600 dark:text-emerald-400' },
           { label: t('enrollment.core.web.kpi_total'), value: p.money(ofYear(yearlyIn)), sub: periodWord },
-          { label: t('enrollment.core.m_proj', { age: p.retireAge }), value: p.compact(p.projected), sub: t('enrollment.core.not_guaranteed') },
+          { label: t('enrollment.core.web.kpi_proj', { age: p.retireAge }), value: p.compact(p.projected), sub: t('enrollment.core.web.kpi_proj_sub') },
         ].map((k, i) => (
-          <div key={k.label} className={cn(CARD, 'flex items-end justify-between gap-3 p-4 sm:p-4')}>
-            <div className="min-w-0">
-              <dt className="text-[12px] font-medium text-text-secondary">{k.label}</dt>
-              <dd className={cn('mt-1 text-[22px] font-bold tabular-nums tracking-tight text-text-primary', k.tone)}>{k.value}</dd>
-              <dd className="text-[12px] text-text-secondary">{k.sub}</dd>
-            </div>
-            {/* The projection tile's growth line sits beside its figure, so every tile stays the same height */}
-            {i === 3 && <Sparkline points={p.series} label={t('enrollment.core.chart_label')} from={t('enrollment.core.web.auto_today')} to={t('enrollment.core.web.age', { age: p.retireAge })} />}
+          // Every tile is laid out the same way, label at the top, so the four line up across the row
+          <div key={k.label} className={cn(CARD, 'flex min-w-0 flex-col p-4 sm:p-4')}>
+            <dt className="text-[12px] font-medium text-text-secondary">{k.label}</dt>
+            <dd className="mt-1 flex items-center justify-between gap-3">
+              <span className={cn('text-[22px] font-bold leading-7 tabular-nums tracking-tight text-text-primary', k.tone)}>{k.value}</span>
+              {/* The balance tile's growth line sits beside its figure, the height of one line, so no tile grows taller */}
+              {i === 3 && <Sparkline points={p.series} />}
+            </dd>
+            <dd className="text-[12px] text-text-secondary">{k.sub}</dd>
           </div>
         ))}
       </dl>
@@ -382,7 +383,8 @@ export function WebSummary(p: WebSummaryProps) {
 }
 
 /** A small growth line for a tile: the balance from today to retirement, filled underneath, its two ends labelled */
-function Sparkline({ points, label, from, to }: { points: number[]; label: string; from: string; to: string }) {
+/** A small growth line from today to retirement. The tile's label and figure already say it, so it is only a picture */
+function Sparkline({ points }: { points: number[] }) {
   if (points.length < 2) return null
   const W = 200
   const H = 36
@@ -390,15 +392,9 @@ function Sparkline({ points, label, from, to }: { points: number[]; label: strin
   const xy = points.map((v, i) => [(i / (points.length - 1)) * W, H - 3 - (v / max) * (H - 8)] as const)
   const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
   return (
-    <div className="w-[45%] max-w-[120px] shrink-0">
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-9 w-full" role="img" aria-label={label} preserveAspectRatio="none">
-        <path d={`${line} L${W},${H} L0,${H} Z`} className="fill-blue-500/10 dark:fill-blue-400/15" />
-        <path d={line} fill="none" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="stroke-blue-600 dark:stroke-blue-400" />
-      </svg>
-      <div className="mt-1 flex justify-between text-[10px] text-text-secondary" aria-hidden>
-        <span>{from}</span>
-        <span>{to}</span>
-      </div>
-    </div>
+    <svg viewBox={`0 0 ${W} ${H}`} className="block h-7 w-24 min-w-0 max-w-[50%] shrink" aria-hidden preserveAspectRatio="none">
+      <path d={`${line} L${W},${H} L0,${H} Z`} className="fill-blue-500/10 dark:fill-blue-400/15" />
+      <path d={line} fill="none" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="stroke-blue-600 dark:stroke-blue-400" />
+    </svg>
   )
 }

@@ -38,40 +38,13 @@ import EnrollmentSuccess from '../features/enrollment/pages/EnrollmentSuccess'
 
 // Transaction pages
 import TransactionCenter from '../pages/transactions/TransactionCenter'
-import LoanFlowLayout from '../features/transactions/flows/loan/LoanFlowLayout'
-import LoanEligibility from '../features/transactions/flows/loan/LoanEligibility'
-import LoanSimulator from '../features/transactions/flows/loan/LoanSimulator'
-import LoanConfiguration from '../features/transactions/flows/loan/LoanConfiguration'
-import LoanFees from '../features/transactions/flows/loan/LoanFees'
+import RequestDetail from '../features/transactions/tx/center/RequestDetail'
 import CoreEnrollment from '../features/enrollment/flow/core/CoreEnrollment'
-import LoanDocuments from '../features/transactions/flows/loan/LoanDocuments'
-import LoanReview from '../features/transactions/flows/loan/LoanReview'
-import WithdrawalFlowLayout from '../features/transactions/flows/withdrawal/WithdrawalFlowLayout'
-import WithdrawalEligibility from '../features/transactions/flows/withdrawal/WithdrawalEligibility'
-import WithdrawalType from '../features/transactions/flows/withdrawal/WithdrawalType'
-import WithdrawalSource from '../features/transactions/flows/withdrawal/WithdrawalSource'
-import WithdrawalFees from '../features/transactions/flows/withdrawal/WithdrawalFees'
-import WithdrawalPayment from '../features/transactions/flows/withdrawal/WithdrawalPayment'
-import WithdrawalReview from '../features/transactions/flows/withdrawal/WithdrawalReview'
-import TransferFlowLayout from '../features/transactions/flows/transfer/TransferFlowLayout'
-import TransferType from '../features/transactions/flows/transfer/TransferType'
-import TransferSourceFunds from '../features/transactions/flows/transfer/TransferSourceFunds'
-import TransferDestination from '../features/transactions/flows/transfer/TransferDestination'
-import TransferAmount from '../features/transactions/flows/transfer/TransferAmount'
-import TransferImpact from '../features/transactions/flows/transfer/TransferImpact'
-import TransferReview from '../features/transactions/flows/transfer/TransferReview'
-import RebalanceFlowLayout from '../features/transactions/flows/rebalance/RebalanceFlowLayout'
-import RebalanceSourceSelection from '../features/transactions/flows/rebalance/RebalanceSourceSelection'
-import RebalanceCurrentAllocation from '../features/transactions/flows/rebalance/RebalanceCurrentAllocation'
-import RebalanceAdjustAllocation from '../features/transactions/flows/rebalance/RebalanceAdjustAllocation'
-import RebalanceTradePreview from '../features/transactions/flows/rebalance/RebalanceTradePreview'
-import RebalanceReview from '../features/transactions/flows/rebalance/RebalanceReview'
-import RolloverFlowLayout from '../features/transactions/flows/rollover/RolloverFlowLayout'
-import RolloverValidation from '../features/transactions/flows/rollover/RolloverValidation'
-import RolloverPlanDetails from '../features/transactions/flows/rollover/RolloverPlanDetails'
-import RolloverAllocation from '../features/transactions/flows/rollover/RolloverAllocation'
-import RolloverDocuments from '../features/transactions/flows/rollover/RolloverDocuments'
-import RolloverReview from '../features/transactions/flows/rollover/RolloverReview'
+import { loanRoutes } from '../features/transactions/tx/loan/routes'
+import { withdrawalRoutes } from '../features/transactions/tx/withdrawal/routes'
+import { transferRoutes } from '../features/transactions/tx/transfer/routes'
+import { rebalanceRoutes } from '../features/transactions/tx/rebalance/routes'
+import { rolloverRoutes } from '../features/transactions/tx/rollover/routes'
 
 // Legacy versioned auth pages
 const Login = lazy(() => import('../features/auth/pages/Login').then((m) => ({ default: m.Login })))
@@ -271,64 +244,12 @@ export const router = createBrowserRouter([
           { path: 'outside-assets', element: withSuspense(OutsideAssetsPage) },
           { path: 'profile', element: withSuspense(ProfilePage) },
           { path: 'transactions', element: <TransactionCenter /> },
-          {
-            path: 'transactions/loan',
-            element: <LoanFlowLayout />,
-            children: [
-              { index: true, element: <LoanEligibility /> },
-              { path: 'simulator', element: <LoanSimulator /> },
-              { path: 'configuration', element: <LoanConfiguration /> },
-              { path: 'fees', element: <LoanFees /> },
-              { path: 'documents', element: <LoanDocuments /> },
-              { path: 'review', element: <LoanReview /> },
-            ],
-          },
-          {
-            path: 'transactions/withdrawal',
-            element: <WithdrawalFlowLayout />,
-            children: [
-              { index: true, element: <WithdrawalEligibility /> },
-              { path: 'type', element: <WithdrawalType /> },
-              { path: 'source', element: <WithdrawalSource /> },
-              { path: 'fees', element: <WithdrawalFees /> },
-              { path: 'payment', element: <WithdrawalPayment /> },
-              { path: 'review', element: <WithdrawalReview /> },
-            ],
-          },
-          {
-            path: 'transactions/transfer',
-            element: <TransferFlowLayout />,
-            children: [
-              { index: true, element: <TransferType /> },
-              { path: 'source', element: <TransferSourceFunds /> },
-              { path: 'destination', element: <TransferDestination /> },
-              { path: 'amount', element: <TransferAmount /> },
-              { path: 'impact', element: <TransferImpact /> },
-              { path: 'review', element: <TransferReview /> },
-            ],
-          },
-          {
-            path: 'transactions/rebalance',
-            element: <RebalanceFlowLayout />,
-            children: [
-              { index: true, element: <RebalanceSourceSelection /> },
-              { path: 'current', element: <RebalanceCurrentAllocation /> },
-              { path: 'adjust', element: <RebalanceAdjustAllocation /> },
-              { path: 'trades', element: <RebalanceTradePreview /> },
-              { path: 'review', element: <RebalanceReview /> },
-            ],
-          },
-          {
-            path: 'transactions/rollover',
-            element: <RolloverFlowLayout />,
-            children: [
-              { index: true, element: <RolloverPlanDetails /> },
-              { path: 'validation', element: <RolloverValidation /> },
-              { path: 'allocation', element: <RolloverAllocation /> },
-              { path: 'documents', element: <RolloverDocuments /> },
-              { path: 'review', element: <RolloverReview /> },
-            ],
-          },
+          { path: 'transactions/requests/:id', element: <RequestDetail /> },
+          loanRoutes,
+          withdrawalRoutes,
+          transferRoutes,
+          rebalanceRoutes,
+          rolloverRoutes,
         ],
       },
     ],

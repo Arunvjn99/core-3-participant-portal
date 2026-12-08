@@ -14,7 +14,7 @@ export function useDocuments() {
   const [now] = useState(() => Date.now())
 
   return useMemo(() => {
-    return buildDocuments({ tracked, enrolledAt, now }).map((doc) => ({
+    return buildDocuments({ tracked: tracked.filter((tx) => !tx.cancelledAt), enrolledAt, now }).map((doc) => ({
       doc,
       isNew: now - doc.at < NEW_WINDOW_MS && !opened.includes(doc.id),
     }))

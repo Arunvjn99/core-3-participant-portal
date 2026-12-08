@@ -8,6 +8,18 @@ export interface StageDef {
   atHours: number
   /** Short helper text key suffix under `tracking.detail.*` shown while this is the current stage */
   detailKey?: string
+  /** Trades happen at a market close, not a fixed time after submitting: hours from that close */
+  afterClose?: number
+}
+
+/** Trades placed before 4 p.m. Eastern get that day's closing price; later ones the next trading day's */
+export function nextMarketClose(now: number = Date.now()): Date {
+  const close = new Date(now)
+  // 4 p.m. Eastern is about 21:00 UTC (20:00 in summer); close enough for an estimate
+  close.setUTCHours(21, 0, 0, 0)
+  if (now >= close.getTime()) close.setUTCDate(close.getUTCDate() + 1)
+  while (close.getUTCDay() === 0 || close.getUTCDay() === 6) close.setUTCDate(close.getUTCDate() + 1)
+  return close
 }
 
 const H = 1
@@ -38,14 +50,14 @@ export function stagesFor(type: TrackedType, method?: PayoutMethod): StageDef[] 
     case 'transfer':
       return [
         { key: 'submitted', atHours: 0 },
-        { key: 'trade_placed', atHours: 1 * H, detailKey: 'trade_placed' },
-        { key: 'settled', atHours: 1 * D },
+        { key: 'trade_placed', atHours: 0, afterClose: 0, detailKey: 'trade_placed' },
+        { key: 'settled', atHours: 0, afterClose: 1 * D },
       ]
     case 'rebalance':
       return [
         { key: 'submitted', atHours: 0 },
-        { key: 'trades_placed', atHours: 1 * H, detailKey: 'trade_placed' },
-        { key: 'rebalanced', atHours: 1 * D },
+        { key: 'trades_placed', atHours: 0, afterClose: 0, detailKey: 'trade_placed' },
+        { key: 'rebalanced', atHours: 0, afterClose: 1 * D },
       ]
     case 'rollover':
       return [

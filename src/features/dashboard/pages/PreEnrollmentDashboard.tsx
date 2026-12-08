@@ -4,15 +4,15 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ADVISOR } from '@/features/advisors/advisorProfile'
 import { AdvisorAvatar } from '@/features/advisors/AdvisorAvatar'
-import { AppIcon, ICON_COLOR, IconTile } from '@/design-system/icons'
-import { ArrowUp, ChevronRight, GraduationCap, Headset, PlayCircle, Zap } from 'lucide-react'
+import { AppIcon } from '@/design-system/icons'
+import { ArrowUp, ChevronRight, GraduationCap, Headset, PlayCircle, SlidersHorizontal, Zap } from 'lucide-react'
 import { AnimatedPage } from '@/design-system/motion/AnimatedPage'
 import { useAIStore } from '@/core/store/aiStore'
 import { useAuth } from '@/core/hooks/useAuth'
 import { useUser } from '@/core/hooks/useUser'
 import { EnrollmentPersonalizationModal } from '../components/EnrollmentPersonalizationModal'
 import { HeroDepositArt } from '../components/HeroDepositArt'
-import { LEARNING_CARD_BG, LearningHubArt } from '../components/LearningHubArt'
+import { LIBRARY_CARD_BG, LibraryArt } from '../components/LearningHubArt'
 import AdvisorModal from '@/features/advisors/AdvisorModal'
 import { PlanVideoModal } from '../components/PlanVideoModal'
 import { PLAN_CONFIG } from '@/features/enrollment/agent/planConfig'
@@ -49,6 +49,17 @@ const ENRICH_URL = 'https://enrich.org/'
 /** Makes a whole card respond to its one real button, so it stays one stop for keyboards and screen readers. */
 const stretchedAction =
   "after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary"
+/** The expert card wears a soft cyan wash, faint glow on navy in dark mode. Core AI sits on a plain light grey so the
+ * blue of its chat stands out (Enrich keeps the Learning Hub's own wash). */
+const WASH_CYAN =
+  'bg-[linear-gradient(120deg,#E6F6F8_0%,#F1FAFB_45%,#FBFEFE_100%)] dark:bg-[radial-gradient(90%_140%_at_0%_0%,rgba(98,193,204,0.12)_0%,rgba(98,193,204,0)_60%),linear-gradient(180deg,#0E1738_0%,#0B1436_100%)]'
+const WASH_GREY = 'bg-[#F4F5F7] dark:bg-white/[0.04]'
+
+/**
+ * The page's button order: Enroll in One Click is the one primary button, Start Learning the one secondary pill, and every
+ * other action is this tertiary text link.
+ */
+const TERTIARY = 'inline-flex min-h-10 items-center gap-1 rounded-md text-sm font-semibold text-primary hover:underline dark:text-blue-300'
 /** Visible on the sky, the scene and the brand color alike. */
 const bannerFocus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0B1533] dark:focus-visible:outline-white'
 
@@ -126,7 +137,7 @@ function ChatMessages({ turn, state, running }: { turn: ChatTurn; state: Exchang
         initial={bubbleIn}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease }}
-        className="max-w-[85%] self-end rounded-2xl rounded-br-md bg-primary px-3 py-1.5 text-[12px] font-medium leading-snug text-white dark:[background-color:color-mix(in_srgb,var(--color-primary)_78%,black)]"
+        className={`max-w-[85%] self-end rounded-2xl rounded-br-md px-3 py-1.5 text-[12px] font-medium leading-snug ${CHAT_ASK}`}
       >
         {turn.q}
       </motion.p>
@@ -134,9 +145,9 @@ function ChatMessages({ turn, state, running }: { turn: ChatTurn; state: Exchang
         initial={bubbleIn}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease, delay: reduce ? 0 : 0.12 }}
-        className="flex w-[94%] items-start gap-2 self-start rounded-2xl rounded-bl-md bg-slate-100 px-2.5 py-1.5 text-left dark:bg-slate-800"
+        className={`flex w-[94%] items-start gap-2 self-start rounded-2xl rounded-bl-md px-2.5 py-1.5 text-left ${CHAT_ANSWER}`}
       >
-        <AppIcon name="coreAi" size="inline" className={`mt-px ${ICON_COLOR.active}`} />
+        <AppIcon name="coreAi" size="inline" className={`mt-px ${CHAT_MARK}`} />
         <motion.div
           initial={false}
           animate={{ height: phase === 'thinking' ? 16 : 'auto' }}
@@ -155,7 +166,7 @@ function ChatMessages({ turn, state, running }: { turn: ChatTurn; state: Exchang
               {[0, 1, 2].map((i) => (
                 <motion.span
                   key={i}
-                  className="h-1.5 w-1.5 rounded-full bg-slate-500 dark:bg-slate-300"
+                  className="h-1.5 w-1.5 rounded-full bg-[#7FA0E8] dark:bg-[#93B4FF]"
                   animate={running ? { opacity: [0.3, 1, 0.3], y: [0, -2, 0] } : { opacity: 0.5, y: 0 }}
                   transition={running ? { duration: 0.7, repeat: Infinity, delay: i * 0.12 } : { duration: 0.2 }}
                 />
@@ -167,6 +178,13 @@ function ChatMessages({ turn, state, running }: { turn: ChatTurn; state: Exchang
     </motion.div>
   )
 }
+
+/** The chat on the card's light grey. The conversation sits straight on the card (no box inside a box): your questions
+ * in light blue with dark blue words, Core AI's answers and the message box in white with a hairline grey edge. */
+const CHAT_ASK = 'bg-[#DCE7FD] text-[#1E3A8A] dark:bg-[#1B2A55] dark:text-[#BFD3FF]'
+const CHAT_MARK = 'text-[#3B6CE0] dark:text-[#93B4FF]'
+const CHAT_ANSWER = 'bg-white ring-1 ring-slate-200 dark:bg-white/[0.06] dark:ring-white/10'
+const CHAT_BOX = 'bg-white ring-1 ring-slate-200 dark:bg-white/[0.06] dark:ring-white/10'
 
 /** Finished exchanges kept above the current one: enough to fill a tall chat window; older ones scroll off the top. */
 const HISTORY = 3
@@ -189,19 +207,21 @@ function AskCoreAiCard({ turns, onStart }: { turns: ChatTurn[]; onStart: () => v
   const typing = state.phase === 'typing' && state.count > 0
 
   return (
-    <div ref={ref} {...hold} className="group relative flex h-full min-h-[380px] flex-col overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,#EAF2FF_0%,#F6F9FF_100%)] p-5 xl:min-h-0 text-left ring-1 ring-blue-100 dark:bg-[linear-gradient(180deg,rgba(59,130,246,0.16)_0%,rgba(15,23,42,1)_100%)] dark:ring-blue-400/20">
-      <div className="flex flex-col items-start">
-        <h3 className="flex items-center gap-2 text-[16px] font-bold text-text-primary">
-          <AppIcon name="coreAi" className={ICON_COLOR.active} />
-          {t('core_ai.title')}
-        </h3>
-        <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{t('pre_dashboard.ask_note')}</p>
+    <div ref={ref} {...hold} className={`group relative flex h-full min-h-[380px] flex-col overflow-hidden rounded-[20px] ${WASH_GREY} p-5 xl:min-h-0 text-left ring-1 ring-slate-200/80 dark:ring-white/10`}>
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DCE7FD] text-[#1D4ED8] dark:bg-[#1B2A55] dark:text-[#93B4FF]" aria-hidden>
+          <AppIcon name="coreAi" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-[16px] font-bold leading-tight text-text-primary">{t('core_ai.title')}</h3>
+          <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-300">{t('pre_dashboard.ask_note')}</p>
+        </div>
       </div>
 
-      {/* The chat window stays still; only the conversation inside it changes */}
-      <div className="pointer-events-none mt-3 flex min-h-[220px] flex-1 flex-col gap-2.5 rounded-2xl bg-surface-card p-2.5 xl:min-h-0 shadow-[0_12px_28px_-18px_rgba(30,64,175,0.35)] ring-1 ring-blue-100 dark:ring-white/10" aria-hidden>
+      {/* The conversation, straight on the card; only what's said changes */}
+      <div className="pointer-events-none mt-4 flex min-h-[220px] flex-1 flex-col gap-3 xl:min-h-0" aria-hidden>
         {/* Anchored to the bottom like a real chat: new messages push older ones up and out under a soft fade */}
-        <div className="relative min-h-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent_0,black_28px)]">
+        <div className="relative min-h-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent_0,transparent_6px,black_56px)]">
           <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2.5">
             {Array.from({ length: HISTORY }, (_, i) => state.turn - HISTORY + i)
               .filter((n) => n >= 0)
@@ -213,7 +233,7 @@ function AskCoreAiCard({ turns, onStart }: { turns: ChatTurn[]; onStart: () => v
         </div>
 
         {/* One line tall whatever is typed: a long question scrolls left, as it does in a real box */}
-        <div className="flex h-11 shrink-0 items-center gap-2 rounded-full bg-slate-100 pl-4 pr-1.5 text-left text-[13px] dark:bg-slate-800">
+        <div className={`flex h-11 shrink-0 items-center gap-2 rounded-full pl-4 pr-1.5 text-left text-[13px] shadow-[0_6px_16px_-12px_rgba(15,23,42,0.25)] ${CHAT_BOX}`}>
           {state.phase === 'typing' ? (
             <span className={`flex min-w-0 flex-1 justify-end overflow-hidden ${typing ? 'font-semibold text-text-primary' : 'text-slate-600 dark:text-slate-300'}`}>
               <span className="min-w-full shrink-0 whitespace-nowrap">
@@ -224,7 +244,7 @@ function AskCoreAiCard({ turns, onStart }: { turns: ChatTurn[]; onStart: () => v
           ) : (
             <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">{t('core_ai.placeholder')}</span>
           )}
-          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition-colors duration-200 motion-reduce:transition-none ${typing ? 'bg-primary' : 'bg-slate-400 dark:bg-slate-600'}`}>
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none ${typing ? 'bg-[#DCE7FD] text-[#1D4ED8] dark:bg-[#22346A] dark:text-[#BFD3FF]' : 'bg-slate-100 text-slate-400 dark:bg-white/[0.06] dark:text-slate-500'}`}>
             <AppIcon icon={ArrowUp} size="inline" />
           </span>
         </div>
@@ -233,7 +253,8 @@ function AskCoreAiCard({ turns, onStart }: { turns: ChatTurn[]; onStart: () => v
       <button
         type="button"
         onClick={onStart}
-        className={`mt-4 inline-flex self-start h-10 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(11,21,51,0.35)] dark:[background-color:color-mix(in_srgb,var(--color-primary)_78%,black)] ${stretchedAction}`}
+        // Tertiary: a text link, so the page keeps one primary and one secondary button
+        className={`mt-3 self-start ${TERTIARY} ${stretchedAction}`}
       >
         {t('core_ai.start_chatting')}
         <AppIcon icon={ChevronRight} className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
@@ -280,8 +301,8 @@ function AdvisorCard({ cap, onBook }: { cap: number; onBook: () => void }) {
         <button
           type="button"
           onClick={onBook}
-          // Secondary: a slim white pill, so the card doesn't compete with the enrollment buttons
-          className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-white px-4 text-[13px] font-semibold text-slate-900 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 dark:bg-white/5 dark:text-white dark:ring-white/15 dark:hover:bg-white/10 ${stretchedAction}`}
+          // Tertiary: a text link, so the page keeps one primary and one secondary button
+          className={`shrink-0 ${TERTIARY} ${stretchedAction}`}
         >
           {t('pre_dashboard.advisor_book')}
           <AppIcon icon={ChevronRight} size="inline" className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
@@ -392,7 +413,7 @@ export function PreEnrollmentDashboard() {
               <PersonaNotice persona={persona} className="mt-4 max-w-[560px]" />
               </div>
 
-              <div className="mt-6 flex flex-col gap-3 max-sm:order-3 max-sm:mt-4 max-sm:px-5 max-sm:pb-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-y-1">
+              <div className="mt-6 flex flex-col gap-3 max-sm:order-3 max-sm:mt-4 max-sm:px-5 max-sm:pb-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-1">
                 {/* Primary: one-click enrollment */}
                 <button
                   type="button"
@@ -414,17 +435,13 @@ export function PreEnrollmentDashboard() {
                     <AppIcon icon={ChevronRight} />
                   </span>
                 </button>
-                {/* Secondary: guided enrollment */}
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(true)}
-                  className={`min-h-14 rounded-full bg-white px-5 py-2 text-left text-slate-900 sm:whitespace-nowrap sm:px-6 shadow-[0_2px_6px_-3px_rgba(11,21,51,0.12)] ring-1 ring-slate-200 transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${bannerFocus} dark:bg-slate-900 dark:text-white dark:ring-1 dark:ring-white/15`}
-                >
-                  <span className="block text-sm font-semibold leading-tight">{t('hero.start_enrollment')}</span>
-                  <span className="mt-0.5 block text-[12px] leading-tight text-slate-500 dark:text-slate-400">{t('hero.time_note')}</span>
+                {/* Tertiary: guided enrollment, step by step */}
+                <button type="button" onClick={() => setIsModalOpen(true)} className={`${TERTIARY} gap-1.5 self-start whitespace-nowrap sm:self-center ${bannerFocus}`}>
+                  <AppIcon icon={SlidersHorizontal} />
+                  {t('hero.start_enrollment')}
                 </button>
                 {/* Tertiary: a plain link that plays a short video about the plan */}
-                <button type="button" onClick={() => setVideoOpen(true)} className={`group inline-flex min-h-10 items-center gap-1.5 self-start whitespace-nowrap rounded-md text-sm font-semibold text-primary hover:underline sm:self-center dark:text-blue-300 ${bannerFocus}`}>
+                <button type="button" onClick={() => setVideoOpen(true)} className={`group ${TERTIARY} gap-1.5 self-start whitespace-nowrap sm:self-center ${bannerFocus}`}>
                   <AppIcon icon={PlayCircle} />
                   {t('hero.learn_enrollment')}
                 </button>
@@ -437,35 +454,36 @@ export function PreEnrollmentDashboard() {
           <section aria-label={t('pre_dashboard.why_title')}>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 xl:gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
-              {/* Enrich financial learning: the lead card, opens Enrich in a new tab */}
-              <Reveal className={`group relative isolate flex min-h-[180px] overflow-hidden rounded-[20px] ${LEARNING_CARD_BG} p-6 text-left ring-1 ring-slate-200/70 xl:min-h-[164px] xl:py-5 md:col-span-2 xl:col-span-3 dark:ring-white/10`}>
+              {/* Enrich financial learning: the lead card, opens Enrich in a new tab. Same look, words and book art as the
+                  Learning Hub card on the post-enrollment dashboard */}
+              <Reveal className={`group relative isolate flex min-h-[180px] overflow-hidden rounded-[20px] ${LIBRARY_CARD_BG} p-6 text-left ring-1 ring-slate-200/70 xl:min-h-[164px] xl:py-5 md:col-span-2 xl:col-span-3 dark:ring-white/10`}>
                 {/* Left: what it is and the way in */}
-                <div className="relative z-10 flex flex-1 flex-col items-start justify-center sm:max-w-[52%]">
-                  <span className="flex items-center gap-3">
-                    <IconTile icon={GraduationCap} />
-                    <h3 className="text-[20px] font-bold leading-tight text-[#0B1533] dark:text-white">
-                      <a
-                        href={ENRICH_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={t('pre_dashboard.enrich_link_label')}
-                        className="after:absolute after:inset-0 after:z-20 after:rounded-[20px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-blue-500"
-                      >
-                        {t('pre_dashboard.enrich_title')}
-                      </a>
-                    </h3>
-                  </span>
-                  {/* Lines up with the title, not the badge, so the text reads as one block */}
-                  <p className="mt-0.5 pl-[56px] text-[14px] leading-snug text-slate-700 dark:text-slate-200">{t('pre_dashboard.enrich_desc')}</p>
+                <div className="relative z-10 flex flex-1 flex-col items-start justify-center sm:max-w-[56%]">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                    <GraduationCap className="h-3.5 w-3.5" aria-hidden />
+                    {t('dashboard.learningHub')}
+                  </p>
+                  <h3 className="mt-1.5 text-[18px] font-bold leading-tight text-[#0B1533] dark:text-white">
+                    <a
+                      href={ENRICH_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={t('pre_dashboard.library_link_label')}
+                      className="after:absolute after:inset-0 after:z-20 after:rounded-[20px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-blue-500"
+                    >
+                      {t('enrich.subtitle')}
+                    </a>
+                  </h3>
+                  <p className="mt-1 max-w-[380px] text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{t('enrich.intro')}</p>
                   {/* Secondary: the same white pill as Customize My Plan, so it doesn't compete with enrolling */}
-                  <span className="ml-[56px] mt-5 inline-flex h-10 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-slate-900 shadow-[0_8px_20px_-10px_rgba(11,21,51,0.3)] ring-1 ring-slate-200 transition-colors group-hover:bg-slate-50 dark:bg-slate-900 dark:text-white dark:ring-white/15 dark:group-hover:bg-slate-800" aria-hidden>
-                    {t('pre_dashboard.enrich_cta')}
+                  <span className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-slate-900 shadow-[0_8px_20px_-10px_rgba(11,21,51,0.3)] ring-1 ring-slate-200 transition-colors group-hover:bg-slate-50 dark:bg-slate-900 dark:text-white dark:ring-white/15 dark:group-hover:bg-slate-800" aria-hidden>
+                    {t('postDashboard.library_cta')}
                     <AppIcon icon={ChevronRight} className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                   </span>
                 </div>
 
-                {/* Right: the same coin scene as the Learning Hub card after enrolling, blended into the card in light and dark */}
-                <LearningHubArt />
+                {/* Right: a glass coin over an open book, blended into the card */}
+                <LibraryArt />
               </Reveal>
 
               {/* Ask Core AI: the second feature, a tall column so the chat is always in view */}
@@ -474,7 +492,7 @@ export function PreEnrollmentDashboard() {
               </Reveal>
 
               {/* Talk to an advisor: a whole card for one person, her quick tips, and one way to book */}
-              <Reveal delay={0.08} className="group relative isolate overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,#FFFFFF_0%,#F8FAFD_100%)] p-5 text-left ring-1 ring-slate-200/70 md:col-span-2 xl:col-span-3 dark:bg-[linear-gradient(180deg,#0E1738_0%,#0B1436_100%)] dark:ring-white/10">
+              <Reveal delay={0.08} className={`group relative isolate overflow-hidden rounded-[20px] ${WASH_CYAN} p-5 text-left ring-1 ring-[#D5ECEF] md:col-span-2 xl:col-span-3 dark:ring-white/10`}>
                 <AdvisorCard cap={cap} onBook={() => setAdvisorModalOpen(true)} />
               </Reveal>
             </div>

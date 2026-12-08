@@ -61,9 +61,24 @@ export function allocationForSource(e: InvestmentElection, source: SourceId): Al
   return e.allocations.all
 }
 
+/**
+ * Markets have moved since the money was invested: stocks are up and bonds and real estate down, so holdings sit a few
+ * points off the election (what a rebalance puts back). Applied here so every page shows the same fund values.
+ */
+const MARKET_MOVE: Partial<Record<PlanFund['assetClass'], number>> = {
+  'U.S. Equity': 1.14,
+  'International Equity': 1.1,
+  'Taxable Bond': 0.92,
+  'Real Estate': 0.9,
+}
+
 export function holdingsFor(balance: number, allocation: Allocation): Holding[] {
   const entries = Object.entries(allocation).filter(([tk, pct]) => pct > 0 && fundByTicker(tk))
-  const values = entries.map(([, pct]) => round2((balance * pct) / 100))
+  const weights = entries.map(([tk, pct]) => pct * (MARKET_MOVE[(fundByTicker(tk) as PlanFund).assetClass] ?? 1))
+  const weightSum = weights.reduce((a, b) => a + b, 0)
+  const allocated = entries.reduce((a, [, pct]) => a + pct, 0)
+  // Same dollars as the election puts in, spread by how each fund has moved since
+  const values = weights.map((w) => (weightSum > 0 ? round2((balance * (allocated / 100) * w) / weightSum) : 0))
   // Put any rounding difference on the largest position so the holdings always add up to the balance.
   const diff = round2(balance - values.reduce((a, b) => a + b, 0))
   if (entries.length && diff !== 0) values[values.indexOf(Math.max(...values))] = round2(values[values.indexOf(Math.max(...values))] + diff)
@@ -80,6 +95,20 @@ export function sourceBalances(planBalance = PLANS[0].balance): Record<SourceId,
   const diff = round2(planBalance - Object.values(out).reduce((a, b) => a + b, 0))
   if (diff !== 0) out.preTax = round2(out.preTax + diff)
   return out
+}
+
+/** The 401(k)'s mix under the election, before markets moved: % of the balance by fund, across sources */
+export function electedMix(e: InvestmentElection): Record<string, number> {
+  const balances = sourceBalances()
+  const dollars: Record<string, number> = {}
+  let total = 0
+  for (const s of SOURCE_MIX) {
+    total += balances[s.id]
+    for (const [tk, pct] of Object.entries(allocationForSource(e, s.id))) {
+      if (pct > 0 && fundByTicker(tk)) dollars[tk] = (dollars[tk] ?? 0) + (balances[s.id] * pct) / 100
+    }
+  }
+  return Object.fromEntries(Object.entries(dollars).map(([tk, v]) => [tk, total > 0 ? (v / total) * 100 : 0]))
 }
 
 /** Combined holdings of the 401(k) across sources, grouped by fund. */
