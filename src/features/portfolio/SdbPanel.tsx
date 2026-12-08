@@ -3,6 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { getAppDateLocale } from '@/lib/dateLocale'
 import { useElectionsStore } from '@/features/plan/electionsStore'
 import { SDB_ACCOUNTS } from './portfolioData'
+import { Briefcase } from 'lucide-react'
+import { cn } from '@/lib/cn'
+import { PILL_SECONDARY } from '@/features/enrollment/enrollmentUi'
+import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
+import { TABLE_HEAD, TABLE_WRAP } from '@/features/investments/invStyles'
 
 /** Self-directed brokerage accounts, shown once the participant has opted in. */
 export function SdbPanel() {
@@ -12,20 +17,20 @@ export function SdbPanel() {
 
   if (!optedIn) {
     return (
-      <section className="rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-sm dark:border-gray-800 dark:bg-gray-900">
-        <h3 className="text-gray-900 dark:text-white">{t('portfolio.sdb.not_in_title')}</h3>
-        <p className="mx-auto mt-1 max-w-md text-sm text-gray-500 dark:text-gray-400">{t('portfolio.sdb.not_in_body')}</p>
-        <Link to="/enrollment/manage/roth-401k" className="btn-brand mt-4 inline-block rounded-lg px-5 py-2 text-sm font-semibold">{t('portfolio.sdb.opt_in')}</Link>
-      </section>
+      <CenterCard className="text-center">
+        <h2 className="text-[16px] font-bold text-[#0B1533] dark:text-white">{t('portfolio.sdb.not_in_title')}</h2>
+        <p className="mx-auto mt-1 max-w-md text-sm text-slate-600 dark:text-slate-300">{t('portfolio.sdb.not_in_body')}</p>
+        <Link to="/enrollment/manage/roth-401k" className={cn(PILL_SECONDARY, 'mt-4 h-10 px-5 text-[14px]')}>{t('portfolio.sdb.opt_in')}</Link>
+      </CenterCard>
     )
   }
 
   return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:p-6">
-      <h3 className="mb-4 text-gray-900 dark:text-white">{t('portfolio.sdb.title')}</h3>
-      <div className="overflow-x-auto rounded-lg border border-gray-100 dark:border-gray-800">
+    <CenterCard>
+      <CenterCardHeader Icon={Briefcase} title={t('portfolio.sdb.title')} />
+      <div className={TABLE_WRAP}>
         <table className="w-full min-w-[30rem] text-left text-sm">
-          <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800/60 dark:text-gray-400">
+          <thead className={TABLE_HEAD}>
             <tr>
               <th scope="col" className="px-3 py-2 font-semibold">{t('portfolio.sdb.col_number')}</th>
               <th scope="col" className="px-3 py-2 font-semibold">{t('portfolio.sdb.col_type')}</th>
@@ -33,7 +38,7 @@ export function SdbPanel() {
               <th scope="col" className="px-3 py-2 font-semibold">{t('portfolio.sdb.col_updated_through')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+          <tbody className="divide-y divide-slate-100 dark:divide-white/10">
             {SDB_ACCOUNTS.map((a) => (
               <tr key={a.number}>
                 <td className="px-3 py-2.5 tabular-nums text-gray-900 dark:text-white">{`••••••${a.number.slice(-4)}`}</td>
@@ -45,7 +50,7 @@ export function SdbPanel() {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('portfolio.sample_note')}</p>
-    </section>
+      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{t('portfolio.sample_note')}</p>
+    </CenterCard>
   )
 }

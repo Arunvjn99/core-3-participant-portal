@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, Download, Layers, Search } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { getAppDateLocale } from '@/lib/dateLocale'
 import { useElectionsStore } from '@/features/plan/electionsStore'
 import { downloadCsv } from '@/features/plan/downloadCsv'
 import { PLAN_DEFAULT_ALLOCATION } from '@/features/plan/electionsData'
 import { PLANS, allHoldings, holdingsFor, investedBalance, type Holding } from './portfolioData'
+import { PILL_SECONDARY } from '@/features/enrollment/enrollmentUi'
+import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
+import { FIELD, TABLE_HEAD, TABLE_WRAP } from '@/features/investments/invStyles'
 
 type SortKey = 'name' | 'assetClass' | 'ytd' | 'invested' | 'current' | 'gain' | 'units'
 
@@ -78,39 +81,39 @@ export function PortfolioInvestmentsTable() {
       ...rows.map((h) => [h.fund.name, h.fund.assetClass, h.fund.cusip, h.fund.returns.ytd, investedBalance(h), h.value, gain(h).toFixed(2), h.units]),
     ])
 
-  const field = 'h-9 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white'
+  const field = FIELD
 
   return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:p-6">
+    <CenterCard>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-gray-900 dark:text-white">{t('portfolio.inv.title')}</h3>
-        <div className="flex flex-wrap items-center gap-2">
-          <label>
+        <CenterCardHeader Icon={Layers} title={t('portfolio.inv.title')} className="mb-0" />
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <label className="w-full sm:w-auto">
             <span className="sr-only">{t('portfolio.select_plan')}</span>
-            <select value={planId} onChange={(e) => setPlanId(e.target.value)} className={field}>
+            <select value={planId} onChange={(e) => setPlanId(e.target.value)} className={`${field} w-full sm:w-auto`}>
               <option value="all">{t('portfolio.all_plans')}</option>
               {PLANS.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
           </label>
-          <label className="relative">
+          <label className="relative min-w-0 flex-1 sm:flex-none">
             <span className="sr-only">{t('portfolio.inv.search')}</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('portfolio.inv.search')} className={`${field} w-56 pl-9`} />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('portfolio.inv.search')} className={`${field} w-full pl-9 sm:w-56`} />
           </label>
-          <button type="button" onClick={exportCsv} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-gray-200 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800">
+          <button type="button" onClick={exportCsv} className={cn(PILL_SECONDARY, 'h-9 gap-1.5 px-4 text-[13px]')}>
             <Download className="h-4 w-4" aria-hidden /> {t('plan.funds.export')}
           </button>
         </div>
       </div>
 
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-gray-200 py-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">{t('plan.funds.none')}</p>
+        <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">{t('plan.funds.none')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-100 dark:border-gray-800">
+        <div className={TABLE_WRAP}>
           <table className="w-full min-w-[56rem] text-left text-sm">
-            <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800/60 dark:text-gray-400">
+            <thead className={TABLE_HEAD}>
               <tr>
                 {th('name', 'left')}
                 {th('assetClass', 'left')}
@@ -122,7 +125,7 @@ export function PortfolioInvestmentsTable() {
                 {th('units')}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-slate-100 dark:divide-white/10">
               {rows.map((h) => {
                 const g = gain(h)
                 return (
@@ -140,7 +143,7 @@ export function PortfolioInvestmentsTable() {
               })}
             </tbody>
             <tfoot>
-              <tr className="border-t border-gray-200 bg-gray-50 font-semibold dark:border-gray-700 dark:bg-gray-800/60">
+              <tr className="border-t border-slate-200 bg-slate-50 font-semibold dark:border-white/10 dark:bg-white/[0.04]">
                 <td className="px-3 py-2.5" colSpan={4}>{t('portfolio.summary.total')}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{money(totals.invested)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{money(totals.current)}</td>
@@ -151,7 +154,7 @@ export function PortfolioInvestmentsTable() {
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('portfolio.sample_note')}</p>
-    </section>
+      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{t('portfolio.sample_note')}</p>
+    </CenterCard>
   )
 }

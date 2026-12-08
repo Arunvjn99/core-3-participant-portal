@@ -1,108 +1,57 @@
-import { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw, TrendingUp, ShieldAlert, Sparkles, ChevronRight } from 'lucide-react'
+import { ChevronRight, RefreshCw, ShieldAlert, Sparkles, TrendingUp } from 'lucide-react'
+import { cn } from '@/lib/cn'
+import { BODY_TEXT, HEADING } from '@/features/enrollment/enrollmentUi'
+import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
+import { SECTION_SUB } from '../invStyles'
 
-const ACTION_IDS = ['rebalance', 'contrib', 'risk'] as const
+/** Each suggestion and where its flow lives */
+const ACTIONS = [
+  { id: 'rebalance', Icon: RefreshCw, to: '/transactions/rebalance' },
+  { id: 'contrib', Icon: TrendingUp, to: '/enrollment/manage' },
+  { id: 'risk', Icon: ShieldAlert, to: '/enrollment/manage' },
+] as const
 
+/**
+ * A short list of next steps, one row each like the Transaction Center's: a soft icon, what to do, why, and what it
+ * could add. The whole row opens that flow, so no row needs a coloured button of its own.
+ */
 function RecommendedActions() {
   const { t } = useTranslation()
-
-  const actions = useMemo(
-    () =>
-      ACTION_IDS.map((id) => {
-        const base = `investments.reco_${id}` as const
-        const icons = { rebalance: RefreshCw, contrib: TrendingUp, risk: ShieldAlert } as const
-        const iconBg = {
-          rebalance: 'bg-blue-50',
-          contrib: 'bg-emerald-50',
-          risk: 'bg-amber-50',
-        }[id]
-        const iconColor = {
-          rebalance: 'text-blue-600',
-          contrib: 'text-emerald-600',
-          risk: 'text-amber-600',
-        }[id]
-        const ctaBg = {
-          rebalance: 'btn-brand',
-          contrib: 'bg-emerald-600 hover:bg-emerald-700',
-          risk: 'bg-amber-600 hover:bg-amber-700',
-        }[id]
-        const accentColor = {
-          rebalance: 'from-blue-500',
-          contrib: 'from-emerald-500',
-          risk: 'from-amber-500',
-        }[id]
-        const priorityClass = {
-          rebalance: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-200',
-          contrib: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200',
-          risk: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-200',
-        }[id]
-        return {
-          id,
-          title: t(`${base}_title`),
-          description: t(`${base}_desc`),
-          improvement: t(`${base}_improve`),
-          ctaLabel: t(`${base}_cta`),
-          priority: t(`${base}_priority`),
-          priorityClass,
-          Icon: icons[id],
-          iconBg,
-          iconColor,
-          ctaBg,
-          accentColor,
-        }
-      }),
-    [t],
-  )
+  const navigate = useNavigate()
 
   return (
-    <div>
-      <div className="mb-1 flex items-center gap-2">
-        <Sparkles className="h-4 w-4 text-amber-500" />
-        <h3 className="text-gray-900 dark:text-white">{t('investments.reco_section_title')}</h3>
+    <CenterCard noPadding className="flex h-full flex-col overflow-hidden">
+      <div className="px-5 pt-5 sm:px-6 sm:pt-6">
+        <CenterCardHeader Icon={Sparkles} title={t('investments.reco_section_title')} />
+        <p className={SECTION_SUB}>{t('investments.reco_section_subtitle')}</p>
       </div>
-      <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t('investments.reco_section_subtitle')}</p>
-
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-3">
-        {actions.map((action) => {
-          const Icon = action.Icon
-          return (
-            <div
-              key={action.id}
-              className="group relative flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition-all hover:shadow-md dark:border-gray-800 dark:bg-gray-900"
+      <ul className="flex flex-1 flex-col divide-y divide-slate-200/80 border-t border-slate-200/80 dark:divide-white/10 dark:border-white/10">
+        {ACTIONS.map(({ id, Icon, to }) => (
+          <li key={id} className="flex flex-1">
+            <button
+              type="button"
+              onClick={() => navigate(to)}
+              className="group flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-slate-900/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6 dark:hover:bg-white/5"
             >
-              <div className={`absolute left-0 right-0 top-0 h-1 bg-gradient-to-r ${action.accentColor} to-transparent opacity-60`} />
-
-              <div className="mb-3 flex items-center gap-3">
-                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${action.iconBg}`}>
-                  <Icon className={`h-5 w-5 ${action.iconColor}`} />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-900 dark:text-white" style={{ fontWeight: 600 }}>
-                    {action.title}
-                  </p>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] ${action.priorityClass}`} style={{ fontWeight: 500 }}>
-                    {action.priority}
-                  </span>
-                </div>
-              </div>
-
-              <p className="mb-3 flex-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">{action.description}</p>
-
-              <p className="mb-4 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">{action.improvement}</p>
-
-              <button
-                type="button"
-                className={`mt-auto flex w-full items-center justify-center gap-1 rounded-xl px-4 py-2.5 text-xs font-semibold text-white transition-colors ${action.ctaBg}`}
-              >
-                {action.ctaLabel}
-                <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )
-        })}
-      </div>
-    </div>
+              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 ring-1 ring-blue-100 dark:bg-blue-500/15 dark:text-blue-200 dark:ring-blue-400/20">
+                <Icon className="h-[18px] w-[18px]" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className={cn('block text-[14px] font-bold', HEADING)}>{t(`investments.reco_${id}_title`)}</span>
+                <span className={cn('mt-0.5 block text-[13px] leading-snug', BODY_TEXT)}>{t(`investments.reco_${id}_desc`)}</span>
+                <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] font-semibold">
+                  <span className="text-emerald-700 dark:text-emerald-300">{t(`investments.reco_${id}_improve`)}</span>
+                  <span className="text-primary dark:text-blue-300">{t(`investments.reco_${id}_cta`)}</span>
+                </span>
+              </span>
+              <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </CenterCard>
   )
 }
 

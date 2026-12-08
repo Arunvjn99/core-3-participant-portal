@@ -1,8 +1,12 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TrendingUp, ArrowUpRight, BarChart3 } from 'lucide-react'
+import { cn } from '@/lib/cn'
 import { getAppDateLocale } from '@/lib/dateLocale'
+import { HEADING, MUTED_TEXT } from '@/features/enrollment/enrollmentUi'
+import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
 
+/** Balance and the four figures behind it, on the page's flat card */
 function PortfolioSnapshot() {
   const { t, i18n } = useTranslation()
   const totalBalance = 287450.82
@@ -17,100 +21,47 @@ function PortfolioSnapshot() {
     return d.toLocaleDateString(getAppDateLocale(), { month: 'long', day: 'numeric', year: 'numeric' })
   }, [i18n.language])
 
+  const stats = [
+    { label: t('investments.snapshot_invested'), value: `$${totalInvested.toLocaleString('en-US', { minimumFractionDigits: 0 })}`, detail: t('investments.snapshot_invested_detail'), up: false },
+    { label: t('investments.snapshot_gain'), value: `+$${totalGain.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, detail: t('investments.snapshot_gain_detail', { pct: gainPercent }), up: true },
+    { label: t('investments.snapshot_annual_return'), value: `+${annualReturn}%`, detail: t('investments.snapshot_since'), up: true },
+    { label: t('investments.snapshot_vs_sp'), value: `+${spComparison}%`, detail: t('investments.snapshot_vs_sp_detail'), up: true },
+  ]
+
   return (
-    <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
-      <div className="p-5 pb-5 sm:p-7">
-        <div className="mb-4 flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50">
-            <BarChart3 className="h-[18px] w-[18px] text-blue-600" />
-          </div>
-          <div>
-            <p className="text-sm text-gray-900 dark:text-white" style={{ fontWeight: 500 }}>
-              {t('investments.snapshot_title')}
-            </p>
-            <p className="text-[11px] text-gray-400">{t('investments.snapshot_as_of', { date: asOf })}</p>
-          </div>
-        </div>
+    <CenterCard className="h-full">
+      <CenterCardHeader Icon={BarChart3} title={t('investments.snapshot_title')} right={<span className={cn('text-[12px]', MUTED_TEXT)}>{t('investments.snapshot_as_of', { date: asOf })}</span>} />
 
-        <div className="mb-5">
-          <p className="mb-1 text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400" style={{ fontWeight: 500 }}>
-            {t('investments.snapshot_total_balance')}
-          </p>
-          <div className="flex flex-wrap items-baseline gap-3">
-            <p className="text-4xl tracking-tight text-gray-900 dark:text-white sm:text-5xl" style={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-              ${Math.floor(totalBalance).toLocaleString()}
-              <span className="text-xl text-gray-300 dark:text-gray-600" style={{ fontWeight: 400 }}>
-                .{(totalBalance % 1).toFixed(2).slice(2)}
-              </span>
-            </p>
-            <span
-              className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs text-emerald-700"
-              style={{ fontWeight: 500 }}
-            >
-              <TrendingUp className="h-3 w-3" />
-              {t('investments.snapshot_ytd', { pct: annualReturn })}
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <MetricCard
-            label={t('investments.snapshot_invested')}
-            value={`$${totalInvested.toLocaleString('en-US', { minimumFractionDigits: 0 })}`}
-            detail={t('investments.snapshot_invested_detail')}
-            color="text-gray-900 dark:text-white"
-          />
-          <MetricCard
-            label={t('investments.snapshot_gain')}
-            value={`+$${totalGain.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`}
-            detail={t('investments.snapshot_gain_detail', { pct: gainPercent })}
-            color="text-emerald-600"
-            positive
-          />
-          <MetricCard
-            label={t('investments.snapshot_annual_return')}
-            value={`+${annualReturn}%`}
-            detail={t('investments.snapshot_since')}
-            color="text-emerald-600"
-            positive
-          />
-          <MetricCard
-            label={t('investments.snapshot_vs_sp')}
-            value={`+${spComparison}%`}
-            detail={t('investments.snapshot_vs_sp_detail')}
-            color="text-blue-600"
-            positive
-          />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function MetricCard({
-  label,
-  value,
-  detail,
-  color,
-  positive,
-}: {
-  label: string
-  value: string
-  detail: string
-  color: string
-  positive?: boolean
-}) {
-  return (
-    <div className="rounded-xl bg-gray-50/80 p-3.5 dark:bg-gray-800">
-      <p className="mb-1.5 text-[11px] text-gray-500 dark:text-gray-400">{label}</p>
-      <div className="flex items-center gap-1">
-        {positive && <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-emerald-500" />}
-        <p className={`text-base tracking-tight sm:text-lg ${color}`} style={{ fontWeight: 600 }}>
-          {value}
+      <div className="lg:flex lg:items-end lg:justify-between lg:gap-10">
+      <div className="shrink-0">
+      <p className={cn('text-[12px] font-semibold uppercase tracking-wide', MUTED_TEXT)}>{t('investments.snapshot_total_balance')}</p>
+      <div className="mt-1 flex flex-wrap items-baseline gap-3">
+        <p className={cn('text-4xl font-bold tracking-tight tabular-nums sm:text-[44px]', HEADING)}>
+          ${Math.floor(totalBalance).toLocaleString()}
+          <span className="text-xl font-normal text-slate-400 dark:text-slate-500">.{(totalBalance % 1).toFixed(2).slice(2)}</span>
         </p>
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200">
+          <TrendingUp className="h-3 w-3" aria-hidden />
+          {t('investments.snapshot_ytd', { pct: annualReturn })}
+        </span>
       </div>
-      <p className="mt-0.5 text-[10px] text-gray-400 dark:text-gray-500">{detail}</p>
-    </div>
+      </div>
+
+      {/* Four figures in one row with hairlines between, no boxes inside the card; beside the balance on wide screens */}
+      <dl className="mt-4 grid grid-cols-2 gap-y-4 border-t border-slate-900/[0.08] pt-4 sm:grid-cols-4 sm:divide-x sm:divide-slate-900/[0.08] lg:mt-0 lg:min-w-0 lg:flex-1 lg:border-t-0 lg:pt-0 dark:border-white/10 sm:dark:divide-white/10">
+        {stats.map((s) => (
+          <div key={s.label} className="min-w-0 pr-3 sm:px-5 sm:first:pl-0 sm:last:pr-0">
+            <dt className={cn('text-[12px] font-medium', MUTED_TEXT)}>{s.label}</dt>
+            <dd className={cn('mt-0.5 flex items-center gap-1 text-[20px] font-bold tracking-tight tabular-nums', s.up ? 'text-emerald-700 dark:text-emerald-300' : HEADING)}>
+              {s.up && <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />}
+              {s.value}
+            </dd>
+            <dd className={cn('mt-0.5 text-[12px]', MUTED_TEXT)}>{s.detail}</dd>
+          </div>
+        ))}
+      </dl>
+      </div>
+    </CenterCard>
   )
 }
 

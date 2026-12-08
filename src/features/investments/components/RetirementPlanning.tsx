@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, ReferenceLine } from 'recharts'
 import { Target, TrendingUp } from 'lucide-react'
+import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
+import { SECTION_SUB, smallChip } from '../invStyles'
 
 const goalValue = 1300
 
@@ -118,10 +120,10 @@ function ReadinessRing({ score, color }: { score: number; color: string }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-xl text-gray-900" style={{ fontWeight: 700 }}>
+        <span className="text-xl text-gray-900 dark:text-white" style={{ fontWeight: 700 }}>
           {score}
         </span>
-        <span className="text-[10px] text-gray-400">/ 100</span>
+        <span className="text-[10px] text-gray-500 dark:text-gray-400">/ 100</span>
       </div>
     </div>
   )
@@ -134,31 +136,29 @@ function RetirementPlanning() {
   const meetsGoal = parseInt(scenario.projected.replace(/\D/g, ''), 10) >= goalValue * 1000
 
   const getScoreLabel = (s: number) => {
-    if (s >= 80) return { text: t('investments.retirement_score_on_track'), bg: 'bg-emerald-50', color: 'text-emerald-700' }
-    if (s >= 60) return { text: t('investments.retirement_score_attention'), bg: 'bg-amber-50', color: 'text-amber-700' }
-    return { text: t('investments.retirement_score_off'), bg: 'bg-red-50', color: 'text-red-700' }
+    if (s >= 80) return { text: t('investments.retirement_score_on_track'), bg: 'bg-emerald-50 dark:bg-emerald-500/15', color: 'text-emerald-700 dark:text-emerald-200' }
+    if (s >= 60) return { text: t('investments.retirement_score_attention'), bg: 'bg-amber-50 dark:bg-amber-500/15', color: 'text-amber-800 dark:text-amber-200' }
+    return { text: t('investments.retirement_score_off'), bg: 'bg-red-50 dark:bg-red-500/15', color: 'text-red-700 dark:text-red-200' }
   }
 
   const scoreLabel = getScoreLabel(scenario.score)
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
-      <div className="p-5 sm:p-6">
-        <div className="mb-1 flex items-center gap-2">
-          <Target className="h-4 w-4 text-blue-500" />
-          <h3 className="text-gray-900 dark:text-white">{t('investments.retirement_title')}</h3>
-        </div>
-        <p className="mb-5 text-xs text-gray-500 dark:text-gray-400">{t('investments.retirement_subtitle_long')}</p>
+    <CenterCard className="h-full">
+      <div>
+        <CenterCardHeader Icon={Target} title={t('investments.retirement_title')} />
+        <p className={SECTION_SUB}>{t('investments.retirement_subtitle_long')}</p>
 
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="flex items-center gap-4 rounded-xl bg-gray-50/80 p-4 dark:bg-gray-800">
+        {/* Three figures side by side with hairlines between, no boxes inside the card */}
+        <div className="mb-5 grid grid-cols-1 divide-y divide-slate-900/[0.08] border-y border-slate-900/[0.08] sm:grid-cols-[1.25fr_1fr_1fr] sm:divide-x sm:divide-y-0 dark:divide-white/10 dark:border-white/10">
+          <div className="flex items-center gap-3.5 py-4 sm:pr-5">
             <ReadinessRing score={scenario.score} color={scenario.color} />
-            <div>
-              <p className="mb-0.5 text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400" style={{ fontWeight: 500 }}>
+            <div className="min-w-0">
+              <p className="mb-1 text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400" style={{ fontWeight: 500 }}>
                 {t('investments.retirement_readiness')}
               </p>
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] ${scoreLabel.bg} ${scoreLabel.color}`}
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] ${scoreLabel.bg} ${scoreLabel.color}`}
                 style={{ fontWeight: 500 }}
               >
                 <TrendingUp className="h-3 w-3" />
@@ -167,7 +167,7 @@ function RetirementPlanning() {
             </div>
           </div>
 
-          <div className="rounded-xl bg-gray-50/80 p-4 dark:bg-gray-800">
+          <div className="py-4 sm:px-5">
             <p className="mb-1 text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400" style={{ fontWeight: 500 }}>
               {t('investments.retirement_projected')}
             </p>
@@ -176,7 +176,7 @@ function RetirementPlanning() {
             </p>
             <span
               className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] ${
-                meetsGoal ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                meetsGoal ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200' : 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200'
               }`}
               style={{ fontWeight: 500 }}
             >
@@ -184,7 +184,7 @@ function RetirementPlanning() {
             </span>
           </div>
 
-          <div className="rounded-xl bg-gray-50/80 p-4 dark:bg-gray-800">
+          <div className="py-4 sm:pl-5">
             <p className="mb-1 text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400" style={{ fontWeight: 500 }}>
               {t('investments.retirement_monthly')}
             </p>
@@ -198,25 +198,16 @@ function RetirementPlanning() {
           </div>
         </div>
 
-        <div className="mb-5 flex flex-wrap gap-1.5">
+        <div role="radiogroup" aria-label={t('investments.retirement_title')} className="mb-5 flex flex-wrap gap-1.5">
           {tabs.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setActive(tab)}
-              className={`rounded-lg px-3 py-1.5 text-xs transition-all ${
-                active === tab
-                  ? 'bg-gray-900 text-white shadow-sm dark:bg-gray-100 dark:text-gray-900'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
-              }`}
-            >
+            <button key={tab} type="button" role="radio" aria-checked={active === tab} onClick={() => setActive(tab)} className={smallChip(active === tab)}>
               {scenarioTabLabel(tab, t)}
             </button>
           ))}
         </div>
 
         <div style={{ width: '100%', height: 220, minHeight: 220, minWidth: 0 }}>
-          <ResponsiveContainer width="100%" height={220}>
+          <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 600, height: 220 }}>
             <AreaChart data={scenario.data} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
               <defs>
                 <linearGradient id={`retireGrad-${active}`} x1="0" y1="0" x2="0" y2="1">
@@ -274,7 +265,7 @@ function RetirementPlanning() {
           <p className="ml-auto hidden text-[11px] text-gray-400 dark:text-gray-500 sm:block">{t(scenarioDescriptionKey(active))}</p>
         </div>
       </div>
-    </div>
+    </CenterCard>
   )
 }
 

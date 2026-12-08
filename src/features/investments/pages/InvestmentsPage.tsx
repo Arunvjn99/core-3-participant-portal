@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useMemo, type KeyboardEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import { getAppDateLocale } from '@/lib/dateLocale'
@@ -7,11 +7,15 @@ import { PlanFundsTable } from '@/features/plan/PlanFundsTable'
 import { AssetClassPerformance } from '@/features/portfolio/AssetClassPerformance'
 import { PortfolioInvestmentsTable } from '@/features/portfolio/PortfolioInvestmentsTable'
 import { SdbPanel } from '@/features/portfolio/SdbPanel'
+import PortfolioHero from '../components/PortfolioHero'
 import PortfolioSnapshot from '../components/PortfolioSnapshot'
 import PortfolioPerformance from '../components/PortfolioPerformance'
-import PortfolioAllocation from '../components/PortfolioAllocation'
 import RetirementPlanning from '../components/RetirementPlanning'
 import RecommendedActions from '../components/RecommendedActions'
+import { Landmark } from 'lucide-react'
+import { toggleChip } from '@/features/transactions/tx/txStyles'
+import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
+import { SECTION_SUB } from '../invStyles'
 
 const TABS = ['portfolio', 'plan', 'sdb'] as const
 type Tab = (typeof TABS)[number]
@@ -22,6 +26,15 @@ export default function InvestmentsPage() {
   const requested = params.get('tab')
   const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : 'portfolio'
 
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+    if (step === undefined) return
+    e.preventDefault()
+    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]
+    setParams(next === 'portfolio' ? {} : { tab: next }, { replace: true })
+    document.getElementById(`inv-tab-${next}`)?.focus()
+  }
+
   const updatedLabel = useMemo(() => {
     const date = new Date()
     const formatted = date.toLocaleDateString(getAppDateLocale(), { month: 'short', day: 'numeric', year: 'numeric' })
@@ -29,24 +42,14 @@ export default function InvestmentsPage() {
   }, [t, i18n.language])
 
   return (
-    <div className="min-h-screen bg-gray-50/80 dark:bg-gray-950">
-      <div className="w-full pb-5 pt-2 sm:pb-8 sm:pt-3">
-        <div className="mb-5 sm:mb-6">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="mb-0.5 text-sm text-gray-500 dark:text-gray-400">{t('investments.page_kicker')}</p>
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('investments.page_heading')}</h1>
-            </div>
-            <div className="flex flex-col gap-1 sm:items-end">
-              <div className="flex gap-4">
-                <Link to="/account-summary" className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">{t('portfolio.view_summary')}</Link>
-                <Link to="/fees" className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">{t('fees.view_report')}</Link>
-              </div>
-              <p className="text-xs text-gray-400 dark:text-gray-500">{updatedLabel}</p>
-            </div>
-          </div>
+    <div className="min-h-screen">
+      <div className="w-full pb-6 pt-2 lg:pt-3">
+        <div className="mb-4">
+          {/* Title, how the money is spread and the mix as a pie */}
+          <PortfolioHero updated={updatedLabel} />
 
-          <div role="tablist" aria-label={t('investments.page_heading')} className="mt-4 inline-flex gap-1 rounded-xl border border-gray-200 bg-white p-1 dark:border-gray-700 dark:bg-gray-900">
+          {/* Tabs as the page's soft chips: Tab reaches the open one, arrows move between them */}
+          <div role="tablist" aria-label={t('investments.page_heading')} onKeyDown={onTabKey} className="mt-4 flex flex-wrap gap-2">
             {TABS.map((id) => (
               <button
                 key={id}
@@ -55,8 +58,9 @@ export default function InvestmentsPage() {
                 id={`inv-tab-${id}`}
                 aria-selected={tab === id}
                 aria-controls="inv-panel"
+                tabIndex={tab === id ? 0 : -1}
                 onClick={() => setParams(id === 'portfolio' ? {} : { tab: id }, { replace: true })}
-                className={cn('rounded-lg px-3.5 py-2 text-sm font-medium transition-all', tab === id ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white')}
+                className={cn(toggleChip(tab === id), 'min-h-10 px-4 text-[14px]')}
               >
                 {t(`portfolio.tab_${id}`)}
               </button>
@@ -64,24 +68,36 @@ export default function InvestmentsPage() {
           </div>
         </div>
 
-        <div id="inv-panel" role="tabpanel" aria-labelledby={`inv-tab-${tab}`} className="space-y-5 sm:space-y-6">
+        <div id="inv-panel" role="tabpanel" aria-labelledby={`inv-tab-${tab}`}>
+          {/* Wide screens pair cards that belong together; phones keep one column in the same order */}
           {tab === 'portfolio' && (
-            <>
-              <PortfolioSnapshot />
-              <AssetClassPerformance />
-              <PortfolioInvestmentsTable />
-              <PortfolioPerformance />
-              <PortfolioAllocation />
-              <RetirementPlanning />
-              <RecommendedActions />
-            </>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <div className="lg:col-span-12">
+                <PortfolioSnapshot />
+              </div>
+              <div className="min-w-0 lg:col-span-7">
+                <AssetClassPerformance />
+              </div>
+              <div className="min-w-0 lg:col-span-5">
+                <RecommendedActions />
+              </div>
+              <div className="min-w-0 lg:col-span-12">
+                <PortfolioInvestmentsTable />
+              </div>
+              <div className="min-w-0 lg:col-span-5">
+                <PortfolioPerformance />
+              </div>
+              <div className="min-w-0 lg:col-span-7">
+                <RetirementPlanning />
+              </div>
+            </div>
           )}
           {tab === 'plan' && (
-            <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:p-6">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('plan.inv.plan_investments')}</h2>
-              <p className="mb-4 mt-0.5 text-sm text-gray-500 dark:text-gray-400">{t('portfolio.plan_tab_sub')}</p>
+            <CenterCard>
+              <CenterCardHeader Icon={Landmark} title={t('plan.inv.plan_investments')} />
+              <p className={SECTION_SUB}>{t('portfolio.plan_tab_sub')}</p>
               <PlanFundsTable showHeading={false} />
-            </section>
+            </CenterCard>
           )}
           {tab === 'sdb' && <SdbPanel />}
         </div>
