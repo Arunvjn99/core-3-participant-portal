@@ -1,4 +1,4 @@
-import React, { useId, useMemo } from 'react'
+import React, { useId, useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -8,7 +8,6 @@ import { LIBRARY_CARD_BG, LibraryArt } from '../components/LearningHubArt'
 import {
   TrendingUp,
   ArrowLeftRight,
-  HandCoins,
   DollarSign,
   RefreshCcw,
   PieChart,
@@ -33,14 +32,16 @@ import {
   ShieldCheck,
   Calculator,
   Lightbulb,
+  Sunrise,
+  ExternalLink,
+  Scale,
+  PiggyBank,
 } from 'lucide-react'
 import { useContributionLimits } from '@/features/contributions/useContributionLimits'
 import { PremiumBalanceChart } from '@/features/dashboard/components/PremiumBalanceChart'
 import { useEnrollment } from '@/core/hooks/useEnrollment'
 import { useElectionsStore } from '@/features/plan/electionsStore'
 import { PLANS, allHoldings, byAssetClass, weightedReturn } from '@/features/portfolio/portfolioData'
-import { loanAvailability, usd, withdrawalOptions } from '@/features/transactions/tx/txData'
-import { useParticipantAge } from '@/features/transactions/tx/txFlowStore'
 import { ASSUMED_INFLATION, annualEmployerMatch, missedEmployerMatch, projectBalance, retirementIncome } from '@/features/enrollment/enrollmentMath'
 import { getGrowthRate } from '@/lib/retirementCalculations'
 import { getAppDateLocale } from '@/lib/dateLocale'
@@ -58,6 +59,7 @@ import { ReadinessRing, ReadinessStatus } from '@/features/retirement/ReadinessR
 import { AdvisorAvatar } from '@/features/advisors/AdvisorAvatar'
 import { AppIcon, IconTile } from '@/design-system/icons'
 import { useDemoPersona } from '@/features/demo/demoStore'
+import { ANNUITY_PORTAL_URL } from '@/lib/constants'
 import { PersonaNotice } from '@/features/demo/PersonaNotice'
 import { createPortal } from 'react-dom'
 import { useSecondPlan } from '@/features/plan/secondPlan'
@@ -187,6 +189,24 @@ const balanceChartShape = [
   { i: 13, value: 141600 },
   { i: 14, value: 142893 },
 ]
+
+/** Five years of month-end balances, as shares of today's: a yearly path with a dip in year three, small monthly swings,
+ *  and the last twelve months the same as the one-year view, so both views agree */
+const fiveYearShape = (() => {
+  const last = balanceChartShape[balanceChartShape.length - 1].value
+  const recent = balanceChartShape.slice(-13).map((p) => p.value / last)
+  const anchors = [0.5, 0.6, 0.56, 0.72, recent[0]]
+  const early = Array.from({ length: 48 }, (_, m) => {
+    const y = Math.floor(m / 12)
+    const f = (m % 12) / 12
+    const wiggle = 0.008 * Math.sin(m * 2.1) * Math.sin(m * 0.7)
+    return anchors[y] + (anchors[y + 1] - anchors[y]) * f + wiggle
+  })
+  return [...early, ...recent]
+})()
+/** The spans the balance chart can show, in years */
+const BALANCE_YEARS = [1, 2, 3, 4, 5] as const
+type BalanceYears = (typeof BALANCE_YEARS)[number]
 
 /**
  * "Unclaimed match" under Employer adds, as a button that opens a pro tip: how far to raise savings for the full match,
@@ -365,6 +385,43 @@ function RolloverPrompt() {
   )
 }
 
+/**
+ * A way to turn savings into income for life: one slim card under the overview that opens Retirement Edge, the
+ * annuity portal, in a new tab. It stands on its own, apart from loans, withdrawals and other transactions, and uses
+ * the quiet white button so Launch Simulator stays the page's one solid button.
+ */
+function AnnuityPrompt() {
+  const { t } = useTranslation()
+  return (
+    <section
+      aria-labelledby="annuity-title"
+      className="mt-3 flex flex-col gap-3 rounded-[20px] bg-[radial-gradient(60%_140%_at_100%_100%,#FFF3DC_0%,rgba(255,243,220,0)_60%),radial-gradient(50%_140%_at_0%_0%,#EAF2FF_0%,rgba(234,242,255,0)_60%),linear-gradient(#FFFFFF,#FFFFFF)] px-5 py-3.5 ring-1 ring-slate-200/70 sm:flex-row sm:items-center sm:gap-4 dark:bg-[radial-gradient(60%_140%_at_100%_100%,rgba(245,158,11,0.14)_0%,rgba(245,158,11,0)_60%),radial-gradient(50%_140%_at_0%_0%,rgba(59,130,246,0.16)_0%,rgba(59,130,246,0)_60%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10"
+    >
+      {/* Icon beside the words at every width; the button drops under them on phones */}
+      <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100 sm:h-11 sm:w-11 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/20" aria-hidden>
+          <Sunrise className="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">{t('postDashboard.annuity_eyebrow')}</p>
+          <h2 id="annuity-title" className="mt-0.5 text-[15px] font-bold leading-tight text-text-primary">{t('postDashboard.annuity_title')}</h2>
+          <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-300">{t('postDashboard.annuity_body')}</p>
+        </div>
+      </div>
+      <a
+        href={ANNUITY_PORTAL_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t('postDashboard.annuity_cta_label')}
+        className={`group shrink-0 self-start max-sm:ml-[52px] sm:self-auto ${PILL_SECONDARY} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      >
+        {t('postDashboard.annuity_cta')}
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+      </a>
+    </section>
+  )
+}
+
 export default function PostEnrollmentDashboard() {
   const { t } = useTranslation()
   const { resolvedMode } = useTheme()
@@ -396,17 +453,21 @@ export default function PostEnrollmentDashboard() {
     ...ASSET_SLICES.map((id) => ({ id: id as string, label: t(`outside_assets.slice.${id}`), value: allAccounts.slices[id], color: ACCOUNT_SLICE_COLOR[id] })),
     { id: 'debts', label: t('outside_assets.group.debts'), value: -allAccounts.totalDebts, color: 'var(--chart-gray)' },
   ].filter((row) => row.value !== 0)
-  const balanceChartData = useMemo(() => {
-    const scale = account.balance / balanceChartShape[balanceChartShape.length - 1].value
-    return balanceChartShape.map((p) => ({ ...p, value: Math.round(p.value * scale) }))
-  }, [account.balance])
+  // The balance chart shows the last year by default, or up to the last five years when asked: one point a month
+  const [balanceYears, setBalanceYears] = useState<BalanceYears>(1)
+  const balanceChartData = useMemo(
+    () => fiveYearShape.slice(-(balanceYears * 12 + 1)).map((share) => ({ value: Math.round(share * account.balance) })),
+    [account.balance, balanceYears],
+  )
+  /** How much the balance grew over the range shown */
+  const balanceGrowth = balanceChartData[balanceChartData.length - 1].value - balanceChartData[0].value
   /** One point a month, ending this month */
   const balanceMonths = useMemo(() => {
     const now = new Date()
-    return balanceChartShape.map((_, i) =>
-      new Date(now.getFullYear(), now.getMonth() - (balanceChartShape.length - 1 - i), 1).toLocaleDateString(locale, { month: 'short', year: '2-digit' }),
+    return balanceChartData.map((_, i) =>
+      new Date(now.getFullYear(), now.getMonth() - (balanceChartData.length - 1 - i), 1).toLocaleDateString(locale, { month: 'short', year: '2-digit' }),
     )
-  }, [locale])
+  }, [locale, balanceChartData])
 
   // ── Enrollment: contributions, match and readiness use the same math as the enrollment steps ──
   const { data, personalization } = useEnrollment()
@@ -502,9 +563,6 @@ export default function PostEnrollmentDashboard() {
   const loans = useMemo(() => activeLoans(), [])
   const loansTotal = loans.reduce((sum, l) => sum + l.balance, 0)
   // Quick action figures come from the same place as the Transaction Center's
-  const participantAge = useParticipantAge()
-  const canBorrow = useMemo(() => loanAvailability().available, [])
-  const canWithdraw = useMemo(() => Math.max(0, ...withdrawalOptions(participantAge).filter((o) => o.eligible).map((o) => o.max)), [participantAge])
 
   const riskDot: Record<typeof data.riskLevel, string> = {
     conservative: 'bg-emerald-500',
@@ -536,11 +594,11 @@ export default function PostEnrollmentDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [holdings, t, locale])
 
-  const quickActions: { Icon: IconType; title: string; sub: string; hint: string; href: string; tone: keyof typeof CHIP_TONES }[] = [
-    { Icon: HandCoins, title: t('dashboard.takeLoan'), sub: t('postDashboard.loan_sub', { amount: usd(canBorrow) }), hint: t('postDashboard.take_loan_hint'), href: '/transactions/loan', tone: 'blue' },
-    { Icon: DollarSign, title: t('dashboard.withdrawMoney'), sub: t('postDashboard.withdraw_sub', { amount: usd(canWithdraw) }), hint: t('postDashboard.withdraw_hint'), href: '/transactions/withdrawal', tone: 'emerald' },
-    { Icon: ArrowLeftRight, title: t('dashboard.transferFunds'), sub: t('transactions.qa_transfer_sub'), hint: t('postDashboard.transfer_hint'), href: '/transactions/transfer', tone: 'blue' },
-    { Icon: RefreshCcw, title: t('dashboard.rollOver'), sub: t('transactions.qa_rollover_sub'), hint: t('postDashboard.rollover_hint'), href: '/transactions/rollover', tone: 'emerald' },
+  const quickActions: { Icon: IconType; title: string; sub: string; href: string; tone: keyof typeof CHIP_TONES }[] = [
+    { Icon: ArrowLeftRight, title: t('dashboard.transferFunds'), sub: t('transactions.qa_transfer_sub'), href: '/transactions/transfer', tone: 'blue' },
+    { Icon: Scale, title: t('postDashboard.qa_rebalance'), sub: t('postDashboard.qa_rebalance_sub'), href: '/transactions/rebalance', tone: 'blue' },
+    { Icon: RefreshCcw, title: t('dashboard.rollOver'), sub: t('transactions.qa_rollover_sub'), href: '/transactions/rollover', tone: 'emerald' },
+    { Icon: PiggyBank, title: t('postDashboard.qa_savings'), sub: t('postDashboard.qa_savings_sub', { pct: data.contributionPercent }), href: '/enrollment/manage', tone: 'blue' },
   ]
 
   return (
@@ -610,25 +668,56 @@ export default function PostEnrollmentDashboard() {
               </div>
 
               <div className="mb-3 w-full">
-                <PremiumBalanceChart data={balanceChartData} isDark={isDark} axes={{ xLabels: balanceMonths, formatY: (v) => `$${Math.round(v / 1000)}K` }} />
+                {/* How much the balance grew over the range shown, and the switch between the last year and the last five */}
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[12px] text-text-secondary">
+                    <Trans
+                      i18nKey="postDashboard.growth_years"
+                      count={balanceYears}
+                      values={{ amount: `${balanceGrowth >= 0 ? '+' : '−'}${money(Math.abs(balanceGrowth))}` }}
+                      components={{ b: <span className={`font-semibold tabular-nums ${balanceGrowth >= 0 ? 'text-status-success' : 'text-status-danger'}`} /> }}
+                    />
+                  </p>
+                  <div role="group" aria-label={t('postDashboard.range_label')} className="inline-flex rounded-full bg-slate-100 p-0.5 dark:bg-white/[0.08]">
+                    {BALANCE_YEARS.map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={balanceYears === n}
+                        aria-label={t('postDashboard.range_years_label', { count: n })}
+                        onClick={() => setBalanceYears(n)}
+                        className={`h-7 rounded-full px-2.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${balanceYears === n ? 'bg-white text-[#2563EB] shadow-sm dark:bg-slate-900 dark:text-blue-300' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}
+                      >
+                        {t('postDashboard.range_years', { count: n })}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <PremiumBalanceChart key={balanceYears} data={balanceChartData} isDark={isDark} axes={{ xLabels: balanceMonths, formatY: (v) => `$${Math.round(v / 1000)}K` }} />
               </div>
 
-              {/* Two facts under the chart, split by a thin divider: what's yours to keep now, and what's still vesting */}
-              <div className="mt-auto grid grid-cols-1 divide-y divide-slate-200/80 border-t border-slate-200/80 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:pt-3 dark:divide-white/10 dark:border-white/10">
-                <div className="flex items-center gap-2.5 py-3 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0">
-                  <IconChip Icon={Lock} tone="blue" small />
-                  <p className="text-[12px] text-text-secondary">
-                    <span className="text-text-secondary">{t('postDashboard.vested_balance_colon')} </span>
-                    <span className="font-semibold text-text-primary">{money(Math.round(account.vested))}</span>
-                  </p>
-                </div>
-                <div className="flex items-center gap-2.5 py-3 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0">
-                  <IconChip Icon={Hourglass} tone="amber" small />
-                  <p className="text-[12px] text-text-secondary">
-                    <span>{t('postDashboard.unvested_balance_colon')} </span>
-                    <span className="font-semibold text-text-primary">{money(Math.round(account.balance - account.vested))}</span>
-                  </p>
-                </div>
+              {/* Three facts under the chart on one line, split by thin rules: what's yours to keep now, what's still vesting, and the last money in.
+                  A list on phones. Where the row is too narrow for the icons as well (small tablets, small laptops), the icons step aside */}
+              <div className="mt-auto flex flex-col border-t border-slate-200/80 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:pt-3 dark:border-white/10">
+                {[
+                  { Icon: Lock, tone: 'blue' as const, label: t('postDashboard.vested_balance_colon'), value: money(Math.round(account.vested)) },
+                  { Icon: Hourglass, tone: 'amber' as const, label: t('postDashboard.unvested_balance_colon'), value: money(Math.round(account.balance - account.vested)) },
+                  // The last payroll contribution, yours and your employer's together, on the date Recent Activity shows
+                  { Icon: ArrowDownLeft, tone: 'emerald' as const, label: t('postDashboard.last_contribution_colon'), value: `${money(monthlyTotal)} · ${t('postDashboard.sample_date_oct')}` },
+                ].map((fact, i) => (
+                  <React.Fragment key={fact.label}>
+                    {i > 0 && <span className="hidden h-6 w-px shrink-0 bg-slate-200/80 sm:block dark:bg-white/10" aria-hidden />}
+                    <div className={`flex items-center gap-2.5 py-3 last:pb-0 sm:py-0 ${i > 0 ? 'border-t border-slate-200/80 sm:border-t-0 dark:border-white/10' : ''}`}>
+                      <span className="sm:max-md:hidden lg:max-[1159px]:hidden">
+                        <IconChip Icon={fact.Icon} tone={fact.tone} small />
+                      </span>
+                      <p className="text-[12px] text-text-secondary sm:whitespace-nowrap">
+                        <span>{fact.label} </span>
+                        <span className="whitespace-nowrap font-semibold text-text-primary">{fact.value}</span>
+                      </p>
+                    </div>
+                  </React.Fragment>
+                ))}
               </div>
             </SpecCard>
 
@@ -681,6 +770,9 @@ export default function PostEnrollmentDashboard() {
               </Link>
             </SpecCard>
           </div>
+
+          {/* Income for life: Retirement Edge, the annuity portal, on its own row */}
+          <AnnuityPrompt />
 
           {/* Two plans: each one's balance and what goes into it, side by side under the overview */}
           {secondEnrolled && secondPlan && (
@@ -738,26 +830,30 @@ export default function PostEnrollmentDashboard() {
                     </SpecCard>
               </div>
               <div className="order-3 grid min-w-0 lg:order-none">
-                  {/* Quick Actions: one card, four tiles in a row split by thin rules */}
+                  {/* Quick Actions: one card, four tiles split by thin rules: a list on phones, four in a row from tablets up.
+                      Each tile keeps its title and its line on one line each: where the tiles are narrow the title drops under the icon,
+                      and on wide screens it sits beside it with the chevron left out */}
                     <SpecCard noPadding className="flex flex-col overflow-hidden">
                       <div className="flex items-center gap-2.5 px-5 pb-3 pt-4">
                         <TitleBadge Icon={Zap} color="bg-blue-600" />
                         <h2 className="text-[16px] font-bold text-text-primary">{t('dashboard.quickActions')}</h2>
                       </div>
-                      <div className="grid flex-1 grid-cols-1 divide-y divide-slate-200/80 border-t border-slate-200/80 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4 dark:divide-white/10 dark:border-white/10">
-                        {quickActions.map((tile) => (
+                      <div className="grid flex-1 grid-cols-1 border-t border-slate-200/80 sm:grid-cols-4 dark:border-white/10">
+                        {quickActions.map((tile, i) => (
                           <Link
                             key={tile.title}
                             to={tile.href}
-                            className="group flex flex-col justify-center px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary dark:hover:bg-white/5"
+                            className={`group flex flex-col justify-center border-slate-200/80 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:justify-start sm:px-2.5 md:px-3 xl:justify-center xl:px-3.5 dark:border-white/10 dark:hover:bg-white/5 ${i > 0 ? 'border-t sm:border-l sm:border-t-0' : ''}`}
                           >
                             <span className="flex items-center gap-2">
                               <IconChip Icon={tile.Icon} tone={tile.tone} small />
-                              <span className="min-w-0 flex-1 text-[14px] font-bold leading-tight text-text-primary">{tile.title}</span>
-                              <ChevronRight className="-mr-1 h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+                              {/* Beside the icon on phones and wide screens */}
+                              <span className="min-w-0 flex-1 text-[14px] font-bold leading-tight text-text-primary sm:hidden xl:block">{tile.title}</span>
+                              <ChevronRight className="-mr-1 ml-auto h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none xl:hidden" aria-hidden />
                             </span>
-                            <p className="mt-1.5 text-[13px] font-medium text-primary dark:text-blue-300">{tile.sub}</p>
-                            <p className="text-[12px] leading-snug text-text-secondary">{tile.hint}</p>
+                            {/* Under the icon on tablets and small laptops, where four tiles share a narrow row */}
+                            <span className="mt-2 hidden text-[14px] font-bold leading-tight text-text-primary sm:block xl:hidden">{tile.title}</span>
+                            <p className="mt-1.5 text-[13px] font-medium text-primary sm:mt-1 xl:mt-1.5 dark:text-blue-300">{tile.sub}</p>
                           </Link>
                         ))}
                       </div>
@@ -880,30 +976,7 @@ export default function PostEnrollmentDashboard() {
             </div>
             <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
               <div className="order-2 grid min-w-0 lg:order-none">
-                  {/* Your Advisor: the plan widget's wash, a face, years of experience in the corner */}
-                  <SpecCard tone="warm">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <AdvisorAvatar />
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-semibold uppercase tracking-widest text-text-secondary">{t('dashboard.yourAdvisor')}</p>
-                        <h3 className="mt-0.5 text-[17px] font-bold leading-tight text-text-primary">Sarah Jenkins</h3>
-                        <p className="mt-0.5 text-[12px] text-slate-600 dark:text-slate-300">
-                          {`${t('postDashboard.advisor_title_role')} · ${t('pre_dashboard.advisor_years', { years: 12 })}`}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="mt-2.5 text-[12.5px] leading-relaxed text-slate-600 dark:text-slate-300">
-                      {t('postDashboard.advisor_bio')}
-                    </p>
-                    {/* One way in: the adviser page holds both messages and booking a call */}
-                    <Link to="/advisor" className={`mt-3 whitespace-nowrap ${PILL_SECONDARY}`}>
-                      <AppIcon icon={MessagesSquare} />
-                      {t('postDashboard.advisor_cta', { name: 'Sarah' })}
-                    </Link>
-                  </SpecCard>
-              </div>
-              <div className="order-4 grid min-w-0 lg:order-none">
-                  {/* Next Best Actions: the two most important, each a boxed card; a required one is tinted */}
+                  {/* Next Best Actions, first on the right: the two most important, each a boxed card; a required one is tinted */}
                   <SpecCard className="flex flex-col">
                     <div className="mb-3 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
@@ -931,7 +1004,6 @@ export default function PostEnrollmentDashboard() {
                                     <span className="rounded bg-status-danger/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-status-danger">{t('postDashboard.badge_required')}</span>
                                   )}
                                 </span>
-                                <span className="mt-0.5 block text-[12px] leading-snug text-text-secondary">{t(`next_actions.${action.id}_sub`, action.values)}</span>
                               </span>
                               <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
                             </Link>
@@ -948,6 +1020,29 @@ export default function PostEnrollmentDashboard() {
                         </li>
                       ))}
                     </ul>
+                  </SpecCard>
+              </div>
+              <div className="order-4 grid min-w-0 lg:order-none">
+                  {/* Your Advisor: the plan widget's wash, a face, years of experience in the corner */}
+                  <SpecCard tone="warm">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <AdvisorAvatar />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-widest text-text-secondary">{t('dashboard.yourAdvisor')}</p>
+                        <h3 className="mt-0.5 text-[17px] font-bold leading-tight text-text-primary">Sarah Jenkins</h3>
+                        <p className="mt-0.5 text-[12px] text-slate-600 dark:text-slate-300">
+                          {`${t('postDashboard.advisor_title_role')} · ${t('pre_dashboard.advisor_years', { years: 12 })}`}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="mt-2.5 text-[12.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+                      {t('postDashboard.advisor_bio')}
+                    </p>
+                    {/* One way in: the adviser page holds both messages and booking a call */}
+                    <Link to="/advisor" className={`mt-3 whitespace-nowrap ${PILL_SECONDARY}`}>
+                      <AppIcon icon={MessagesSquare} />
+                      {t('postDashboard.advisor_cta', { name: 'Sarah' })}
+                    </Link>
                   </SpecCard>
               </div>
               <div className="order-6 grid min-w-0 lg:order-none">

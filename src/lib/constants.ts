@@ -84,6 +84,15 @@ export const LEGAL = {
   helpCenterHref: legalHrefFromEnv('VITE_HELP_CENTER_URL', '/help'),
 } as const
 
+/**
+ * Retirement Edge, the annuity portal the post-enrollment dashboard links to. Set `VITE_ANNUITY_PORTAL_URL` to a full
+ * `https://` URL to point the link somewhere else.
+ */
+export const ANNUITY_PORTAL_URL = (() => {
+  const raw = trimEnv(env.VITE_ANNUITY_PORTAL_URL)
+  return /^https:\/\//i.test(raw) ? raw : 'https://pacificlife-dev.retirement-edge.com/'
+})()
+
 export function isExternalUrl(href: string): boolean {
   return /^https?:\/\//i.test(href)
 }

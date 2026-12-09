@@ -1,49 +1,22 @@
-import { useId } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { Check, HandCoins, PiggyBank, TrendingUp, type LucideIcon } from 'lucide-react'
 import { PLAN_CONFIG } from '@/features/enrollment/agent/planConfig'
 
 /**
- * The banner's picture: a man at ease with his phone (the EverVest mark on its screen) inside blue and teal rings, beside
- * the three things enrolling sets up today, ticked off one by one on a cascade of pills.
- *
- * PLACEHOLDER ARTWORK: `hero-placeholder-deposit.webp` is a third-party brand illustration (Betterment, via a Mobbin
- * capture) used only to try the look in this prototype. Its own card and the logo on the phone have been painted out.
- * Replace it with licensed or original artwork before release.
+ * The banner's picture: your plan as a frosted glass document with a dollar seal, a second sheet behind it and a glass
+ * coin leaning on its glass stand, beside the three things enrolling sets up today, ticked off one by one on a cascade
+ * of pills. The art is cut from the user's own banner design: the light one keeps its soft reflection on the floor; the
+ * dark one is the same glass made solid and trimmed at the stand, since a light floor's glow would shine on navy.
  */
 
-const ART = { src: '/media/hero-placeholder-deposit.webp', width: 923, height: 689 }
-/** The phone's screen in the picture, in its own pixels */
-const SCREEN = { x: 466, y: 298, width: 21, height: 49 }
+const ART = { light: '/media/hero-plan-doc.webp', dark: '/media/hero-plan-doc-dark.webp', width: 552, height: 532 }
 
 const ease = [0.22, 1, 0.36, 1] as const
-
-/** The EverVest mark (the logo's blue tile and pinwheel star), drawn on the phone's screen */
-function EverVestMark({ x, y, size }: { x: number; y: number; size: number }) {
-  const clip = `ev-mark-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
-  return (
-    <svg x={x} y={y} width={size} height={size} viewBox="0 0 32 32">
-      <defs>
-        <clipPath id={clip}>
-          <rect x="1" y="1" width="30" height="30" rx="8" />
-        </clipPath>
-      </defs>
-      <g clipPath={`url(#${clip})`}>
-        <rect x="1" y="1" width="30" height="30" fill="#1A56FF" />
-        <path
-          d="M0 0.5 L20.6 9.4 Q21.3 9.7 21.9 9.2 L31.5 0 L22.6 20.6 Q22.3 21.3 22.8 21.9 L32 31.5 L11.4 22.6 Q10.7 22.3 10.1 22.8 L0.5 32 L9.4 11.4 Q9.7 10.7 9.2 10.1 Z"
-          fill="#fff"
-        />
-      </g>
-    </svg>
-  )
-}
 
 export function HeroDepositArt() {
   const { t } = useTranslation()
   const still = !!useReducedMotion()
-  const mark = 15
 
   const pills: { key: string; icon: LucideIcon; tile: string; label: string; place: string }[] = [
     {
@@ -69,25 +42,23 @@ export function HeroDepositArt() {
     },
   ]
 
+  const img = 'absolute inset-0 h-full w-full object-contain object-center sm:object-right'
+
   return (
     <div className="relative h-full w-full select-none" aria-hidden>
-      {/* Tomorrow: the man at ease in the rings, the EverVest mark on his phone */}
-      <div className="absolute inset-y-0 right-0 w-full sm:w-[58%] lg:w-[66%] xl:w-[68%]">
-        <motion.svg
-          viewBox={`0 0 ${ART.width} ${ART.height}`}
-          preserveAspectRatio="xMidYMid meet"
-          className="h-full w-full"
-          initial={still ? false : { opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease }}
-        >
-          <image href={ART.src} x="0" y="0" width={ART.width} height={ART.height} />
-          <EverVestMark x={SCREEN.x + (SCREEN.width - mark) / 2} y={SCREEN.y + 9} size={mark} />
-        </motion.svg>
-      </div>
+      {/* Tomorrow: the plan in glass, a coin at its foot */}
+      <motion.div
+        className="absolute inset-y-0 right-0 w-full sm:inset-y-[4%] sm:right-[4%] sm:w-[52%] lg:w-[46%] xl:w-[48%]"
+        initial={still ? false : { opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.8, ease }}
+      >
+        <img src={ART.light} alt="" width={ART.width} height={ART.height} className={`${img} dark:hidden`} />
+        <img src={ART.dark} alt="" width={ART.width} height={ART.height} className={`${img} hidden dark:block`} />
+      </motion.div>
 
-      {/* Today: the three things enrolling sets up, each ticked off in turn, joined by a dashed outline, cascading over the
-          picture's yellow sun (from small screens up; phones show the picture alone) */}
+      {/* Today: the three things enrolling sets up, each ticked off in turn, joined by a dashed outline (from small
+          screens up; phones show the picture alone) */}
       <div className="absolute inset-0 hidden sm:left-7 sm:block lg:left-0">
         <motion.div
           className="absolute left-[2.5%] top-[20%] h-[56%] w-[32%] rounded-2xl border-2 border-dashed border-slate-300/90 dark:border-white/15"

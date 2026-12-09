@@ -53,7 +53,9 @@ const stretchedAction =
  * blue of its chat stands out (Enrich keeps the Learning Hub's own wash). */
 const WASH_CYAN =
   'bg-[linear-gradient(120deg,#E6F6F8_0%,#F1FAFB_45%,#FBFEFE_100%)] dark:bg-[radial-gradient(90%_140%_at_0%_0%,rgba(98,193,204,0.12)_0%,rgba(98,193,204,0)_60%),linear-gradient(180deg,#0E1738_0%,#0B1436_100%)]'
-const WASH_GREY = 'bg-[#F4F5F7] dark:bg-white/[0.04]'
+/** Ask Core AI's card: a soft periwinkle fading down to near white; deep navy in dark mode */
+const WASH_AI =
+  'bg-[linear-gradient(180deg,#E8EEFC_0%,#F0F4FE_55%,#F5F8FF_100%)] dark:bg-[radial-gradient(120%_90%_at_50%_0%,rgba(59,130,246,0.14)_0%,rgba(59,130,246,0)_60%),linear-gradient(180deg,#101A3E_0%,#0B1436_100%)]'
 
 /**
  * The page's button order: Enroll in One Click is the one primary button, Start Learning the one secondary pill, and every
@@ -137,7 +139,7 @@ function ChatMessages({ turn, state, running }: { turn: ChatTurn; state: Exchang
         initial={bubbleIn}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease }}
-        className={`max-w-[85%] self-end rounded-2xl rounded-br-md px-3 py-1.5 text-[12px] font-medium leading-snug ${CHAT_ASK}`}
+        className={`max-w-[88%] self-end rounded-[18px] px-3.5 py-2 text-[13px] font-semibold leading-snug ${CHAT_ASK}`}
       >
         {turn.q}
       </motion.p>
@@ -145,16 +147,18 @@ function ChatMessages({ turn, state, running }: { turn: ChatTurn; state: Exchang
         initial={bubbleIn}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease, delay: reduce ? 0 : 0.12 }}
-        className={`flex w-[94%] items-start gap-2 self-start rounded-2xl rounded-bl-md px-2.5 py-1.5 text-left ${CHAT_ANSWER}`}
+        className={`flex w-[92%] items-start gap-2 self-start rounded-[18px] px-2.5 py-2 text-left ${CHAT_ANSWER}`}
       >
-        <AppIcon name="coreAi" size="inline" className={`mt-px ${CHAT_MARK}`} />
+        <span className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${CHAT_MARK}`}>
+          <AppIcon name="coreAi" size="inline" className="!h-3 !w-3" />
+        </span>
         <motion.div
           initial={false}
-          animate={{ height: phase === 'thinking' ? 16 : 'auto' }}
+          animate={{ height: phase === 'thinking' ? 20 : 'auto' }}
           transition={reduce ? { duration: 0 } : { duration: 0.25, ease }}
           className="relative min-w-0 flex-1 overflow-hidden"
         >
-          <p className="text-[12px] leading-snug text-slate-700 dark:text-slate-200">
+          <p className="text-[13px] leading-snug text-slate-700 dark:text-slate-200">
             {words.map((word, i) => (
               <span key={i} className={`transition-opacity duration-200 motion-reduce:transition-none ${i < shown ? 'opacity-100' : 'opacity-0'}`}>
                 {word}{i < words.length - 1 ? ' ' : ''}
@@ -162,11 +166,11 @@ function ChatMessages({ turn, state, running }: { turn: ChatTurn; state: Exchang
             ))}
           </p>
           {phase === 'thinking' && (
-            <span className="absolute left-0 top-0 flex h-4 items-center gap-1">
+            <span className="absolute left-0 top-0 flex h-5 items-center gap-1">
               {[0, 1, 2].map((i) => (
                 <motion.span
                   key={i}
-                  className="h-1.5 w-1.5 rounded-full bg-[#7FA0E8] dark:bg-[#93B4FF]"
+                  className="h-1.5 w-1.5 rounded-full bg-slate-400 dark:bg-slate-400"
                   animate={running ? { opacity: [0.3, 1, 0.3], y: [0, -2, 0] } : { opacity: 0.5, y: 0 }}
                   transition={running ? { duration: 0.7, repeat: Infinity, delay: i * 0.12 } : { duration: 0.2 }}
                 />
@@ -179,12 +183,14 @@ function ChatMessages({ turn, state, running }: { turn: ChatTurn; state: Exchang
   )
 }
 
-/** The chat on the card's light grey. The conversation sits straight on the card (no box inside a box): your questions
- * in light blue with dark blue words, Core AI's answers and the message box in white with a hairline grey edge. */
-const CHAT_ASK = 'bg-[#DCE7FD] text-[#1E3A8A] dark:bg-[#1B2A55] dark:text-[#BFD3FF]'
-const CHAT_MARK = 'text-[#3B6CE0] dark:text-[#93B4FF]'
-const CHAT_ANSWER = 'bg-white ring-1 ring-slate-200 dark:bg-white/[0.06] dark:ring-white/10'
-const CHAT_BOX = 'bg-white ring-1 ring-slate-200 dark:bg-white/[0.06] dark:ring-white/10'
+/** The chat sits in a white window on the card's periwinkle: your questions in soft blue pills with deep blue words,
+ * Core AI's answers and the message box in soft grey, each answer led by the blue Core AI mark. */
+const CHAT_ASK = 'bg-[#D9E4FD] text-[#1E40AF] dark:bg-[#22346A] dark:text-[#C7D7FF]'
+const CHAT_MARK = 'bg-[#2D5BE3] text-white dark:bg-[#3B6CF0]'
+const CHAT_ANSWER = 'bg-[#EEF2F7] dark:bg-white/[0.07]'
+const CHAT_BOX = 'bg-[#EEF2F7] dark:bg-white/[0.07]'
+const CHAT_WINDOW =
+  'rounded-[20px] bg-white p-3 ring-1 ring-[#DCE5F8] shadow-[0_14px_30px_-18px_rgba(37,99,235,0.35)] dark:bg-white/[0.04] dark:ring-white/10 dark:shadow-none'
 
 /** Finished exchanges kept above the current one: enough to fill a tall chat window; older ones scroll off the top. */
 const HISTORY = 3
@@ -207,19 +213,14 @@ function AskCoreAiCard({ turns, onStart }: { turns: ChatTurn[]; onStart: () => v
   const typing = state.phase === 'typing' && state.count > 0
 
   return (
-    <div ref={ref} {...hold} className={`group relative flex h-full min-h-[380px] flex-col overflow-hidden rounded-[20px] ${WASH_GREY} p-5 xl:min-h-0 text-left ring-1 ring-slate-200/80 dark:ring-white/10`}>
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DCE7FD] text-[#1D4ED8] dark:bg-[#1B2A55] dark:text-[#93B4FF]" aria-hidden>
-          <AppIcon name="coreAi" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-[16px] font-bold leading-tight text-text-primary">{t('core_ai.title')}</h3>
-          <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-300">{t('pre_dashboard.ask_note')}</p>
-        </div>
+    <div ref={ref} {...hold} className={`group relative flex h-full min-h-[380px] flex-col overflow-hidden rounded-[20px] ${WASH_AI} p-5 xl:min-h-0 text-left ring-1 ring-[#D9E3F8] dark:ring-white/10`}>
+      <div className="min-w-0 px-1">
+        <h3 className="text-[16px] font-bold leading-tight text-text-primary">{t('core_ai.title')}</h3>
+        <p className="mt-1 text-[13px] leading-snug text-slate-600 dark:text-slate-300">{t('pre_dashboard.ask_note')}</p>
       </div>
 
-      {/* The conversation, straight on the card; only what's said changes */}
-      <div className="pointer-events-none mt-4 flex min-h-[220px] flex-1 flex-col gap-3 xl:min-h-0" aria-hidden>
+      {/* The conversation in its own white window, the message box at its foot; only what's said changes */}
+      <div className={`pointer-events-none mt-4 flex min-h-[220px] flex-1 flex-col gap-3 xl:min-h-0 ${CHAT_WINDOW}`} aria-hidden>
         {/* Anchored to the bottom like a real chat: new messages push older ones up and out under a soft fade */}
         <div className="relative min-h-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent_0,transparent_6px,black_56px)]">
           <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2.5">
@@ -233,7 +234,7 @@ function AskCoreAiCard({ turns, onStart }: { turns: ChatTurn[]; onStart: () => v
         </div>
 
         {/* One line tall whatever is typed: a long question scrolls left, as it does in a real box */}
-        <div className={`flex h-11 shrink-0 items-center gap-2 rounded-full pl-4 pr-1.5 text-left text-[13px] shadow-[0_6px_16px_-12px_rgba(15,23,42,0.25)] ${CHAT_BOX}`}>
+        <div className={`flex h-11 shrink-0 items-center gap-2 rounded-full pl-4 pr-1.5 text-left text-[13px] ${CHAT_BOX}`}>
           {state.phase === 'typing' ? (
             <span className={`flex min-w-0 flex-1 justify-end overflow-hidden ${typing ? 'font-semibold text-text-primary' : 'text-slate-600 dark:text-slate-300'}`}>
               <span className="min-w-full shrink-0 whitespace-nowrap">
@@ -244,7 +245,7 @@ function AskCoreAiCard({ turns, onStart }: { turns: ChatTurn[]; onStart: () => v
           ) : (
             <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">{t('core_ai.placeholder')}</span>
           )}
-          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none ${typing ? 'bg-[#DCE7FD] text-[#1D4ED8] dark:bg-[#22346A] dark:text-[#BFD3FF]' : 'bg-slate-100 text-slate-400 dark:bg-white/[0.06] dark:text-slate-500'}`}>
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none ${typing ? 'bg-[#D9E4FD] text-[#1E40AF] dark:bg-[#22346A] dark:text-[#C7D7FF]' : 'bg-slate-400 text-white dark:bg-white/15 dark:text-slate-300'}`}>
             <AppIcon icon={ArrowUp} size="inline" />
           </span>
         </div>
@@ -253,8 +254,8 @@ function AskCoreAiCard({ turns, onStart }: { turns: ChatTurn[]; onStart: () => v
       <button
         type="button"
         onClick={onStart}
-        // Tertiary: a text link, so the page keeps one primary and one secondary button
-        className={`mt-3 self-start ${TERTIARY} ${stretchedAction}`}
+        // Secondary: the same white pill as the Learning Hub's Read More, so Enroll stays the page's one solid blue button
+        className={`mt-4 inline-flex h-11 items-center gap-1.5 self-start rounded-full bg-white px-4 text-sm font-semibold text-slate-900 shadow-[0_8px_20px_-10px_rgba(11,21,51,0.3)] ring-1 ring-slate-200 transition-colors group-hover:bg-slate-50 dark:bg-slate-900 dark:text-white dark:ring-white/15 dark:group-hover:bg-slate-800 ${stretchedAction}`}
       >
         {t('core_ai.start_chatting')}
         <AppIcon icon={ChevronRight} className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
@@ -454,8 +455,8 @@ export function PreEnrollmentDashboard() {
           <section aria-label={t('pre_dashboard.why_title')}>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 xl:gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
-              {/* Enrich financial learning: the lead card, opens Enrich in a new tab. Same look, words and book art as the
-                  Learning Hub card on the post-enrollment dashboard */}
+              {/* Enrich financial learning: the lead card, opens Enrich in a new tab. Same look and book art as the
+                  Learning Hub card on the post-enrollment dashboard, with words for someone who hasn't enrolled yet */}
               <Reveal className={`group relative isolate flex min-h-[180px] overflow-hidden rounded-[20px] ${LIBRARY_CARD_BG} p-6 text-left ring-1 ring-slate-200/70 xl:min-h-[164px] xl:py-5 md:col-span-2 xl:col-span-3 dark:ring-white/10`}>
                 {/* Left: what it is and the way in */}
                 <div className="relative z-10 flex flex-1 flex-col items-start justify-center sm:max-w-[56%]">
@@ -474,7 +475,7 @@ export function PreEnrollmentDashboard() {
                       {t('enrich.subtitle')}
                     </a>
                   </h3>
-                  <p className="mt-1 max-w-[380px] text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{t('enrich.intro')}</p>
+                  <p className="mt-1 max-w-[380px] text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{t('pre_dashboard.library_desc')}</p>
                   {/* Secondary: the same white pill as Customize My Plan, so it doesn't compete with enrolling */}
                   <span className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-slate-900 shadow-[0_8px_20px_-10px_rgba(11,21,51,0.3)] ring-1 ring-slate-200 transition-colors group-hover:bg-slate-50 dark:bg-slate-900 dark:text-white dark:ring-white/15 dark:group-hover:bg-slate-800" aria-hidden>
                     {t('postDashboard.library_cta')}

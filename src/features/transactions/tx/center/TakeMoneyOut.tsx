@@ -14,7 +14,7 @@ type Situation = 'working' | 'leaving'
 /**
  * Loan and withdrawal side by side for someone still working, each with what it is in one line and how much is
  * available; switch to Leaving for what happens to the account after the last day, with the time and cost of each.
- * Both start buttons are white secondary buttons: the page's one primary button is Create a Request at the top.
+ * Both start buttons are white secondary buttons: nothing on the page competes with them. It leads the Loans and Withdrawals page.
  */
 export function TakeMoneyOut() {
   const { t } = useTranslation()

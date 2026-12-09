@@ -5,6 +5,10 @@ import { useEnrollmentDraftStore } from '@/core/store/enrollmentDraftStore'
 
 export type TxFlowId = 'loan' | 'withdrawal' | 'transfer' | 'rebalance' | 'rollover'
 
+/** Where a flow is started from and goes back to: loans and withdrawals have their own page, the rest the Transaction Center */
+export const flowHome = (flow: TxFlowId) =>
+  flow === 'loan' || flow === 'withdrawal' ? { to: '/loans-withdrawals', label: 'tx.common.lw_home' } : { to: '/transactions', label: 'tx.common.center' }
+
 export interface TxDraft {
   /** The flow's own answers; each flow types this with `useTxFlow<T>()` */
   data: Record<string, unknown>

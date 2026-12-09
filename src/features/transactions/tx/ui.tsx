@@ -8,7 +8,7 @@ import { BODY_TEXT, DIVIDE, HEADING, MUTED_TEXT, PILL_PRIMARY, PILL_SECONDARY, T
 import { TransactionTimeline } from '../tracking/TransactionTimeline'
 import { buildTimeline, type AlertChannel, type TrackedTransaction } from '../tracking/timeline'
 import { useTransactionTracker } from '../tracking/trackerStore'
-import { useTxFlowStore, type TxFlowId } from './txFlowStore'
+import { flowHome, useTxFlowStore, type TxFlowId } from './txFlowStore'
 import { usd } from './txData'
 import { toggleChip } from './txStyles'
 import { FlowContext, pathOf, useTxStep, type TxFlowCtx, type TxStep } from './txStep'
@@ -44,7 +44,7 @@ export function TxFlowLayout({ flow, steps }: { flow: TxFlowId; steps: TxStep[] 
       steps,
       index,
       next: () => navigate(pathOf(flow, steps[Math.min(index + 1, steps.length - 1)])),
-      back: () => (index === 0 ? navigate('/transactions') : navigate(pathOf(flow, steps[index - 1]))),
+      back: () => (index === 0 ? navigate(flowHome(flow).to) : navigate(pathOf(flow, steps[index - 1]))),
       goTo: (key) => {
         const s = steps.find((x) => x.key === key)
         if (s) navigate(pathOf(flow, s))
@@ -58,9 +58,9 @@ export function TxFlowLayout({ flow, steps }: { flow: TxFlowId; steps: TxStep[] 
   return (
     <FlowContext.Provider value={ctx}>
       <div className="mx-auto w-full max-w-[760px] px-4 pb-16 pt-5 sm:px-6 sm:pt-8">
-        <Link to="/transactions" className={cn(TEXT_LINK, 'text-[13px]')}>
+        <Link to={flowHome(flow).to} className={cn(TEXT_LINK, 'text-[13px]')}>
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          {t('tx.common.center')}
+          {t(flowHome(flow).label)}
         </Link>
         <h1 className={cn('mt-3 text-[26px] font-bold leading-tight tracking-tight sm:text-[28px]', HEADING)}>{t(`tx.${flow}.title`)}</h1>
         {!done && <Stepper flow={flow} steps={steps} index={index} />}
@@ -548,8 +548,8 @@ export function TxDone({ flow }: { flow: TxFlowId }) {
     return (
       <Panel>
         <p className={cn('text-[14px]', BODY_TEXT)}>{t('tx.common.done_missing')}</p>
-        <Link to="/transactions" className={cn(PILL_PRIMARY, 'mt-4 px-6')}>
-          {t('tx.common.center')}
+        <Link to={flowHome(flow).to} className={cn(PILL_PRIMARY, 'mt-4 px-6')}>
+          {t(flowHome(flow).label)}
         </Link>
       </Panel>
     )

@@ -134,8 +134,8 @@ function NotEligible({ avail }: { avail: LoanAvailability }) {
           ? t('tx.loan.not_eligible_max', { max: avail.maxLoans })
           : t('tx.loan.not_eligible_low', { owed: usd(avail.outstanding), min: usd(LOAN_RULES.minAmount) })}
       </p>
-      <Link to="/transactions" className={cn(PILL_PRIMARY, 'mt-5 px-6')}>
-        {t('tx.common.center')}
+      <Link to="/loans-withdrawals" className={cn(PILL_PRIMARY, 'mt-5 px-6')}>
+        {t('tx.common.lw_home')}
       </Link>
     </Panel>
   )

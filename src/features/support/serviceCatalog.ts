@@ -20,6 +20,13 @@ export const CATEGORIES: { id: ServiceCategory; businessDays: number }[] = [
   { id: 'other', businessDays: 3 },
 ]
 
+/**
+ * What people ask for once they have a loan or withdrawal, offered from the Transaction Center's Loans and Withdrawals
+ * menu. Each opens a new request in the Loan or Withdrawal category with the subject filled in (`support.topic.*`).
+ */
+export const LOAN_TOPICS = ['loan_payoff', 'loan_payment', 'payout_account', 'tax_withholding', 'check', 'question'] as const
+export type ServiceTopic = (typeof LOAN_TOPICS)[number]
+
 export type ContactPreference = 'email' | 'phone' | 'portal'
 
 export interface ServiceRequest {

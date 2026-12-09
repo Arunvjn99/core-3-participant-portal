@@ -118,7 +118,7 @@ export default function CoreEnrollment() {
   const isDark = useTheme().resolvedMode === 'dark'
   const now = useNow()
   const { saveCompleteEnrollment } = useEnrollmentSave()
-  const { employer, periods, birthYear, birthMonth, birthDay, age, knownSalary, salary, retireAge, years, savings } = useParticipantBasics()
+  const { employer, periods, birthYear, birthMonth, birthDay, age, knownSalary, salary, retireAge, years } = useParticipantBasics()
   const planName = t('enrollment.rw.plan_name', { employer })
   /** A second plan (457(b)) they're also eligible for, if any; Enroll Now covers it when included */
   const secondPlan = useSecondPlan()
@@ -232,14 +232,14 @@ export default function CoreEnrollment() {
   }
 
   /**
-   * Balance at the end of each year from today to retirement, one point per year.
+   * Balance at the end of each year from today to retirement, one point per year. Nothing is in the plan before enrolling, so it starts at $0.
    * Each year adds your contributions and the employer match at that year's rate, then grows at the mix's average return;
    * with auto-increase on, the rate follows the yearly raises above.
    */
   const projectPath = (e: Election) => {
     const growth = GROWTH_RATES[e.risk]
     const raises = autoRaises(e, years)
-    let balance = savings
+    let balance = 0
     const out = [balance]
     for (let y = 0; y < years; y++) {
       const r = y === 0 || raises.length === 0 ? { preTax: e.preTax, roth: e.roth } : raises[Math.min(y, raises.length) - 1]
@@ -250,11 +250,11 @@ export default function CoreEnrollment() {
     return out
   }
 
-  /** Where the projected balance comes from: today's savings, what you and your employer put in, and growth on top */
+  /** Where the projected balance comes from: what you and your employer put in, and growth on top (the plan starts empty) */
   const projectParts = (e: Election) => {
     const growth = GROWTH_RATES[e.risk]
     const raises = autoRaises(e, years)
-    let balance = savings
+    let balance = 0
     let you = 0
     let employerIn = 0
     for (let y = 0; y < years; y++) {
@@ -266,7 +266,7 @@ export default function CoreEnrollment() {
       employerIn += theirs
       balance = (balance + mine + theirs) * (1 + growth)
     }
-    return { start: savings, you, employer: employerIn, growth: balance - savings - you - employerIn, total: balance }
+    return { you, employer: employerIn, growth: balance - you - employerIn, total: balance }
   }
 
   // Derived, for any election
@@ -539,6 +539,14 @@ export default function CoreEnrollment() {
       sub: effective ? t('enrollment.core.first_on', { date: dateLong(effective) }) : undefined,
     },
     { label: t('enrollment.core.m_match_short'), value: `+${money(f.match / 12)}${t('enrollment.core.unit_month')}`, good: true },
+    // Auto-increase: how much it rises and where it stops, then today's rate to the next one
+    election.auto.enabled
+      ? {
+          label: t('enrollment.core.row_auto'),
+          value: t('enrollment.core.auto_short', { amount: election.auto.amount.preTax, when: t(`enrollment.core.auto_every_${election.auto.cycle}`), max: election.auto.cap.preTax }),
+          sub: nextRate > f.total ? t('enrollment.core.auto_next', { from: f.total, to: nextRate, year: nextAuto.getFullYear() }) : t('enrollment.core.auto_at_stop', { max: election.auto.cap.preTax }),
+        }
+      : { label: t('enrollment.core.row_auto'), value: t('enrollment.core.auto_off_short') },
     { label: t('enrollment.core.row_invest'), value: f.invest },
   ]
 
@@ -643,7 +651,6 @@ export default function CoreEnrollment() {
           <>
             {sumField(t('enrollment.core.sum_salary'), money(salary))}
             {sumField(t('enrollment.core.sum_paychecks'), t('enrollment.core.sum_paychecks_value', { count: periods }))}
-            {sumField(t('enrollment.core.sum_savings'), money(savings))}
             {sumField(t('enrollment.core.sum_age'), t('enrollment.core.sum_age_value', { age }))}
             {sumField(t('enrollment.core.sum_retire_age'), t('enrollment.core.sum_age_value', { age: retireAge }))}
             {sumField(t('enrollment.core.sum_years'), t('enrollment.core.sum_years_value', { count: years }))}
@@ -833,7 +840,6 @@ export default function CoreEnrollment() {
         {sumSection(7, t('enrollment.core.m_proj', { age: retireAge }), sumFields(
           <>
             {sumField(t('enrollment.core.m_proj', { age: retireAge }), money(f.projected))}
-            {sumField(t('enrollment.core.sum_savings'), money(savings))}
             {sumField(t('enrollment.core.sum_years'), t('enrollment.core.sum_years_value', { count: years }))}
             {sumField(t('enrollment.core.sum_assumes'), `${t('enrollment.core.not_guaranteed')} · ${t('enrollment.core.proj_basis', { rate: growthPct })}`, true)}
           </>,
@@ -1140,7 +1146,6 @@ export default function CoreEnrollment() {
                                 >
                                   <dl className="space-y-1.5 text-[13px]">
                                     {[
-                                      { label: t('enrollment.core.calc_start'), value: money(parts.start), sub: null },
                                       { label: t('enrollment.core.calc_you'), value: `+${money(parts.you)}`, sub: t('enrollment.core.calc_years', { count: years }) },
                                       { label: t('enrollment.core.calc_employer'), value: `+${money(parts.employer)}`, sub: t('enrollment.core.calc_years', { count: years }) },
                                       { label: t('enrollment.core.calc_growth'), value: `+${money(parts.growth)}`, sub: t('enrollment.core.calc_growth_sub', { rate: growthPct }) },
@@ -1252,12 +1257,15 @@ export default function CoreEnrollment() {
                       </div>
                       {ready ? (
                         <>
-                          {/* The yearly step that was picked, with its status beside it; the rates it moves between sit on the line below */}
+                          {/* The step said in words ("1% more each plan year"), with its status beside it; the line below says
+                              in words where the next raise takes the rate ("Goes from 7% to 8% in 2027") */}
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                             {election.auto.enabled ? (
                               <p>
-                                <span className="text-[24px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">{`+${election.auto.amount.preTax}%`}</span>
-                                <span className="ml-1 text-[15px] text-slate-400">{t('enrollment.core.per_year')}</span>
+                                <span className="text-[24px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">{t('enrollment.core.auto_rate', { n: election.auto.amount.preTax })}</span>
+                                <span className="ml-1.5 whitespace-nowrap text-[15px] font-medium text-slate-500 dark:text-gray-400">
+                                  {t('enrollment.core.auto_more', { when: t(`enrollment.core.auto_every_${election.auto.cycle}`) })}
+                                </span>
                               </p>
                             ) : (
                               <p className="text-[24px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">{`${f.total}%`}</p>
@@ -1276,17 +1284,18 @@ export default function CoreEnrollment() {
                             </span>
                           </div>
                           {election.auto.enabled ? (
-                            <p className="mt-1 text-[14px] text-slate-500 dark:text-gray-400">
-                              {nextRate > f.total ? (
+                            nextRate > f.total ? (
+                              // Today's rate to the rate after the next raise, and the year it lands, in words
+                              <p className="mt-1.5 text-[14px] leading-5 text-slate-500 dark:text-gray-400">
                                 <Trans
-                                  i18nKey="enrollment.core.auto_rates_line"
-                                  values={{ from: f.total, to: nextRate, year: nextAuto.getFullYear(), cycle: t(`enrollment.core.ed.cycle_short_${election.auto.cycle}`) }}
-                                  components={{ b: <strong className="font-semibold text-slate-900 dark:text-white" /> }}
+                                  i18nKey="enrollment.core.auto_goes"
+                                  values={{ from: f.total, to: nextRate, year: nextAuto.getFullYear() }}
+                                  components={{ b: <span className="font-semibold tabular-nums text-slate-900 dark:text-white" /> }}
                                 />
-                              ) : (
-                                t('enrollment.core.auto_at_stop', { max: election.auto.cap.preTax })
-                              )}
-                            </p>
+                              </p>
+                            ) : (
+                              <p className="mt-1 text-[14px] text-slate-500 dark:text-gray-400">{t('enrollment.core.auto_at_stop', { max: election.auto.cap.preTax })}</p>
+                            )
                           ) : (
                             <p className="mt-1 text-[14px] text-slate-500 dark:text-gray-400">{t('enrollment.core.why_auto_off')}</p>
                           )}
@@ -1390,7 +1399,7 @@ export default function CoreEnrollment() {
                   </div>
                 </motion.div>
 
-                {/* Undo edits: only once something has been changed */}
+                {/* Restore Defaults: back to the plan's preset, only once something has been changed */}
                 {canEdit && changeCount > 0 && (
                   <div className="flex justify-end">
                     <button type="button" onClick={resetToSuggested} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-slate-200/70 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50 dark:bg-gray-900 dark:text-gray-100 dark:ring-gray-800 dark:hover:bg-gray-800">
@@ -1577,7 +1586,6 @@ export default function CoreEnrollment() {
                         bar: g.bar,
                         yearly: (salary * g.pct) / 100,
                         funds: g.rows.map((r) => ({ ticker: r.ticker, name: fundMeta(r.ticker)?.name ?? r.ticker, assetClass: fundMeta(r.ticker)?.assetClass ?? '', pct: r.pct, color: tickerColor(r.ticker) })),
-                        byAssetClass: assetSplit(g.rows).map(({ name, pct }): [string, number] => [name, pct]),
                       }))}
                       investLabel={f.invest}
                       growthPct={growthPct}

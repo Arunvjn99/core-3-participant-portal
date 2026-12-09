@@ -5,14 +5,12 @@ import { BODY_TEXT, HEADING, MUTED_TEXT } from '@/features/enrollment/enrollment
 import { activeLoans } from '../../planLoans'
 import { TX_PLAN, usd } from '../txData'
 import { CenterCard } from './centerParts'
-import { CreateRequestMenu } from './CreateRequestMenu'
 
 /**
- * The top of the Transaction Center: the page title on the dashboard's blue wash with Create a Request, the page's one
- * primary button, beside it; the plan's balance, what is vested and what is owed on loans underneath. These are the
+ * The top of the Transaction Center and of Loans and Withdrawals: the page title on the dashboard's blue wash; the plan's balance, what is vested and what is owed on loans underneath. These are the
  * figures every action below starts from.
  */
-export function CenterHero() {
+export function CenterHero({ title, subtitle }: { title?: string; subtitle?: string } = {}) {
   const { t } = useTranslation()
   const loans = useMemo(() => activeLoans(), [])
   const owed = loans.reduce((s, l) => s + l.balance, 0)
@@ -31,12 +29,9 @@ export function CenterHero() {
 
   return (
     <CenterCard tone="blue" className="sm:px-7 sm:py-7">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-        <div className="min-w-0">
-          <h1 className={cn('text-[28px] font-bold leading-tight tracking-tight', HEADING)}>{t('tx.center.title')}</h1>
-          <p className={cn('mt-1 text-[15px] leading-snug', BODY_TEXT)}>{t('tx.center.subtitle')}</p>
-        </div>
-        <CreateRequestMenu />
+      <div className="min-w-0">
+        <h1 className={cn('text-[28px] font-bold leading-tight tracking-tight', HEADING)}>{title ?? t('tx.center.title')}</h1>
+        <p className={cn('mt-1 text-[15px] leading-snug', BODY_TEXT)}>{subtitle ?? t('tx.center.subtitle')}</p>
       </div>
       <dl className="mt-6 grid divide-y divide-slate-900/[0.08] border-t border-slate-900/[0.08] pt-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-white/10 dark:border-white/10">
         {items.map((it) => (

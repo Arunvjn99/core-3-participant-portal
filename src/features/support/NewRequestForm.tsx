@@ -13,10 +13,12 @@ type Errors = Partial<Record<'category' | 'subject' | 'details', string>>
 
 export function NewRequestForm({
   initialCategory,
+  initialSubject,
   onCreated,
   onCancel,
 }: {
   initialCategory?: ServiceCategory
+  initialSubject?: string
   onCreated: (req: ServiceRequest) => void
   onCancel: () => void
 }) {
@@ -25,7 +27,7 @@ export function NewRequestForm({
   const uid = useId()
 
   const [category, setCategory] = useState<ServiceCategory | ''>(initialCategory ?? '')
-  const [subject, setSubject] = useState('')
+  const [subject, setSubject] = useState(initialSubject ?? '')
   const [details, setDetails] = useState('')
   const [contact, setContact] = useState<ContactPreference>('email')
   const [errors, setErrors] = useState<Errors>({})

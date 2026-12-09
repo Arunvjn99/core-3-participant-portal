@@ -328,25 +328,26 @@ export function ContributionEditor({ value, onChange, ctx, onPendingChange }: { 
         {outOfRange && <p role="alert" className="mt-1 text-[12px] font-medium text-red-600">{t('enrollment.feed.err_rate', { min, max, total })}</p>}
       </Field>
 
-      {/* What a month looks like, said in one sentence: yours + your employer's = what goes into your account */}
+      {/* What a month looks like, said in one sentence: yours + your employer's = what goes into your account.
+          Title, match badge and the month's total share one row, so the card stays short. */}
       <div className="rounded-2xl bg-slate-50 px-4 py-3 dark:bg-white/[0.04]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <p className={heading}>{t('enrollment.core.ed.impact_title')}</p>
             {match >= fullMatch && (
-              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                 <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
                 {t('enrollment.core.m_match_full')}
               </span>
             )}
           </div>
           {/* The month's total, the number that matters most */}
-          <p className="shrink-0 text-right">
-            <span className="block text-[24px] font-bold leading-none tabular-nums text-slate-900 dark:text-white">{money(monthly + match / 12)}</span>
-            <span className="mt-1 block text-[12px] text-slate-500 dark:text-gray-400">{t('enrollment.core.ed.impact_total_short')}</span>
+          <p className="shrink-0 whitespace-nowrap text-right">
+            <span className="text-[22px] font-bold leading-none tabular-nums text-slate-900 dark:text-white">{money(monthly + match / 12)}</span>
+            <span className="text-[13px] font-medium text-slate-500 dark:text-gray-400">{t('enrollment.core.unit_month_short')}</span>
           </p>
         </div>
-        <p className="mt-2 text-[13px] leading-[1.6] text-slate-600 dark:text-gray-300">
+        <p className="mt-1.5 text-[13px] leading-[1.6] text-slate-600 dark:text-gray-300">
           <Trans
             i18nKey="enrollment.core.ed.impact_line"
             values={{ you: money(monthly), employer: money(match / 12) }}
@@ -357,7 +358,7 @@ export function ContributionEditor({ value, onChange, ctx, onPendingChange }: { 
           />
         </p>
         {/* The month's total as one bar: your part and your employer's */}
-        <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" aria-hidden>
+        <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" aria-hidden>
           <span className="h-full bg-blue-600 transition-[width] duration-300" style={{ width: `${monthly + match / 12 > 0 ? (monthly / (monthly + match / 12)) * 100 : 0}%` }} />
           <span className="h-full bg-emerald-500 transition-[width] duration-300" style={{ width: `${monthly + match / 12 > 0 ? (match / 12 / (monthly + match / 12)) * 100 : 0}%` }} />
         </div>

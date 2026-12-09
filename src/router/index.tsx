@@ -55,6 +55,7 @@ const ResetPassword = lazy(() => import('../features/auth/pages/ResetPassword').
 // Lazy app pages
 const AdvisorPage = lazy(() => import('../features/advisors/collab/AdvisorPage'))
 const ServiceRequestsPage = lazy(() => import('../features/support/ServiceRequestsPage'))
+const LoansWithdrawalsPage = lazy(() => import('../pages/loans/LoansWithdrawalsPage'))
 const AccountSummaryPage = lazy(() => import('../features/portfolio/AccountSummaryPage'))
 const RetirementGoalPage = lazy(() => import('../features/retirement/RetirementGoalPage'))
 const EnrichPage = lazy(() => import('../features/learning/EnrichPage'))
@@ -243,6 +244,7 @@ export const router = createBrowserRouter([
           { path: 'service-requests', element: withSuspense(ServiceRequestsPage) },
           { path: 'outside-assets', element: withSuspense(OutsideAssetsPage) },
           { path: 'profile', element: withSuspense(ProfilePage) },
+          { path: 'loans-withdrawals', element: withSuspense(LoansWithdrawalsPage) },
           { path: 'transactions', element: <TransactionCenter /> },
           { path: 'transactions/requests/:id', element: <RequestDetail /> },
           loanRoutes,

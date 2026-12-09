@@ -8,15 +8,15 @@ import { useTxFlowStore } from '@/features/transactions/tx/txFlowStore'
 import { ActionRow, CenterCard, CenterCardHeader, StatusPill } from '@/features/transactions/tx/center/centerParts'
 import { CenterHero } from '@/features/transactions/tx/center/PlanStrip'
 import { YourRequests } from '@/features/transactions/tx/center/YourRequests'
-import { TakeMoneyOut } from '@/features/transactions/tx/center/TakeMoneyOut'
 import { TxHistory } from '@/features/transactions/tx/center/TxHistory'
 
 /**
- * The Transaction Center, built around what the participant wants to do: take money out, manage investments, bring
- * money in. The title and balances sit on the dashboard's blue wash, with loan and withdrawal straight under them;
- * requests on their way and drafts follow when there are any; one history at the bottom.
- * Cards are flat like the pre-enrollment dashboard's, and the page has one solid blue button, Create a Request, which
- * opens a menu of every request; the rest are white secondary buttons, soft selected pills or links.
+ * The Transaction Center, built around what the participant wants to do: manage investments and bring money in.
+ * Loans and withdrawals have their own page (Loans and Withdrawals, in the nav bar), so they aren't mixed in here.
+ * The title and balances sit on the dashboard's blue wash; requests on their way and drafts follow when there are
+ * any; one history at the bottom.
+ * Cards are flat like the pre-enrollment dashboard's; each card starts its own transaction with a white secondary
+ * button, a soft selected pill or a link.
  * Every figure comes from `tx/txData.ts`, the same source the flows start from.
  */
 export default function TransactionCenter() {
@@ -31,14 +31,9 @@ export default function TransactionCenter() {
     <div className="transactions-page w-full min-w-0" data-page="transaction-center">
       <div className="w-full pb-6 pt-2 lg:pt-3">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Title, Create a Request and balances on the dashboard's blue wash; raised so its menu opens over the cards below */}
+          {/* Title and balances on the dashboard's blue wash */}
           <div className="relative z-20 lg:col-span-12">
             <CenterHero />
-          </div>
-
-          {/* Loan and withdrawal come first: the most asked-for actions */}
-          <div className="lg:col-span-12">
-            <TakeMoneyOut />
           </div>
 
           {hasRequests && (

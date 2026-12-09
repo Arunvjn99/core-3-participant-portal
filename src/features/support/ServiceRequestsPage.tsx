@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, Plus } from 'lucide-react'
 import { AnimatedPage } from '@/design-system/motion/AnimatedPage'
-import { CATEGORIES, type ServiceCategory } from './serviceCatalog'
+import { CATEGORIES, LOAN_TOPICS, type ServiceCategory } from './serviceCatalog'
 import { NewRequestForm } from './NewRequestForm'
 import { RequestCard } from './RequestCard'
 import { useServiceRequests } from './useServiceRequests'
@@ -16,7 +16,10 @@ export default function ServiceRequestsPage() {
 
   const showForm = params.get('new') === '1'
   const requested = params.get('category')
-  const initialCategory = CATEGORIES.find((c) => c.id === requested)?.id as ServiceCategory | undefined
+  // A topic from the Transaction Center's Loans and Withdrawals menu fills in the category and the subject
+  const topic = LOAN_TOPICS.find((x) => x === params.get('topic'))
+  const initialCategory = topic ? 'loan_withdrawal' : (CATEGORIES.find((c) => c.id === requested)?.id as ServiceCategory | undefined)
+  const initialSubject = topic ? t(`support.topic.${topic}`) : undefined
 
   const openForm = () => {
     setCreated(null)
@@ -52,6 +55,7 @@ export default function ServiceRequestsPage() {
             <div className="mb-5">
               <NewRequestForm
                 initialCategory={initialCategory}
+                initialSubject={initialSubject}
                 onCancel={closeForm}
                 onCreated={(req) => {
                   setCreated(req.ref)

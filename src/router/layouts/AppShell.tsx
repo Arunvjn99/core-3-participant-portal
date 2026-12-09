@@ -13,6 +13,7 @@ import {
   ChevronDown,
   Check,
   CircleHelp,
+  Banknote,
 } from 'lucide-react'
 import { APP_ICONS, AppIcon } from '@/design-system/icons'
 import { useTranslation } from 'react-i18next'
@@ -30,6 +31,10 @@ import { LEGAL, ROUTES } from '@/lib/constants'
 import { LegalHrefLink } from '@/features/legal/components/LegalHrefLink'
 import CoreLogo from '@/components/ui/CoreLogo'
 
+const LOANS_HREF = '/loans-withdrawals'
+/** The loan and withdrawal flows live under /transactions, but belong to Loans & Withdrawals in the nav, not to Transactions */
+const isLoanFlow = (pathname: string) => /^\/transactions\/(loan|withdrawal)(\/|$)/.test(pathname)
+
 function getNavItems(isEnrolled: boolean) {
   const items = [
     {
@@ -38,17 +43,18 @@ function getNavItems(isEnrolled: boolean) {
       icon: APP_ICONS.home,
     },
     {
-      labelKey: 'nav.enrollment',
+      labelKey: 'nav.my_plan',
       href: isEnrolled ? '/enrollment/manage' : '/enrollment/plan',
       icon: APP_ICONS.contributions,
     },
-    { labelKey: 'nav.transactions', href: '/transactions', icon: APP_ICONS.transactions },
     { labelKey: 'nav.investments', href: '/investments', icon: APP_ICONS.investments },
+    // Loans and withdrawals have their own page, apart from Transactions
+    { labelKey: 'nav.loans_withdrawals', href: LOANS_HREF, icon: Banknote },
+    { labelKey: 'nav.transactions', href: '/transactions', icon: APP_ICONS.transactions },
     { labelKey: 'nav.documents', href: '/documents', icon: APP_ICONS.documents },
-    { labelKey: 'nav.profile', href: '/profile', icon: APP_ICONS.profile },
   ]
-  // Before enrolling, a first-time user only needs their dashboard and profile
-  return isEnrolled ? items : items.filter((i) => i.href === ROUTES.PRE_ENROLLMENT_DASHBOARD || i.href === '/profile')
+  // Profile lives in the avatar menu. Before enrolling, a first-time user only needs their dashboard
+  return isEnrolled ? items : items.filter((i) => i.href === ROUTES.PRE_ENROLLMENT_DASHBOARD)
 }
 
 function isNavActive(href: string, pathname: string): boolean {
@@ -57,6 +63,8 @@ function isNavActive(href: string, pathname: string): boolean {
   }
   if (href === '/enrollment/plan' || href === '/enrollment/manage')
     return pathname.startsWith('/enrollment')
+  if (href === LOANS_HREF) return pathname.startsWith(LOANS_HREF) || isLoanFlow(pathname)
+  if (href === '/transactions') return pathname.startsWith(href) && !isLoanFlow(pathname)
   return pathname.startsWith(href)
 }
 
@@ -208,7 +216,7 @@ export function AppShell() {
     <div className="flex min-h-screen flex-col bg-surface-page">
       <header className="sticky top-0 z-50 border-b border-border-default bg-surface-card">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-14 items-center justify-between gap-4">
+          <div className="flex h-14 items-center justify-between gap-2 xl:gap-4">
             <div className="flex min-w-0 shrink-0 items-center gap-2.5">
               {/* Placeholder logo until the real brand mark is supplied */}
               <Link to={user ? navItems[0].href : ROUTES.LOGIN} aria-label={t(navItems[0].labelKey)} className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -216,7 +224,9 @@ export function AppShell() {
               </Link>
             </div>
 
-            <nav className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex" aria-hidden={!showNav || undefined}>
+            {/* Six items with Loans & Withdrawals: words only (the header is capped at 1280px), with slightly smaller text
+                and padding on small laptops, so the bar never runs into the logo or the icons on the right */}
+            <nav className="hidden min-w-0 flex-1 items-center justify-center lg:flex xl:gap-0.5" aria-hidden={!showNav || undefined}>
               {showNav && navItems.map((item) => {
                 const active = isNavActive(item.href, location.pathname)
                 return (
@@ -224,13 +234,12 @@ export function AppShell() {
                     key={item.href}
                     to={item.href}
                     data-brand-nav-active={active ? '' : undefined}
-                    className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-semibold transition-all ${
+                    className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[13px] font-semibold transition-all xl:px-2.5 xl:text-sm ${
                       active
                         ? ''
                         : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary dark:hover:text-text-primary'
                     }`}
                   >
-                    <AppIcon icon={item.icon} className="hidden xl:block" />
                     <span>{t(item.labelKey)}</span>
                   </Link>
                 )
