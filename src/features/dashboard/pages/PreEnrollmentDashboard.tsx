@@ -11,7 +11,7 @@ import { useAIStore } from '@/core/store/aiStore'
 import { useAuth } from '@/core/hooks/useAuth'
 import { useUser } from '@/core/hooks/useUser'
 import { EnrollmentPersonalizationModal } from '../components/EnrollmentPersonalizationModal'
-import { HeroDepositArt } from '../components/HeroDepositArt'
+import { HeroCompassArt } from '../components/HeroCompassArt'
 import { LIBRARY_CARD_BG, LibraryArt } from '../components/LearningHubArt'
 import AdvisorModal from '@/features/advisors/AdvisorModal'
 import { PlanVideoModal } from '../components/PlanVideoModal'
@@ -386,26 +386,22 @@ export function PreEnrollmentDashboard() {
 
       <div className="bg-surface-page font-sans text-text-primary">
         <div className="w-full flex flex-col gap-10 pb-12 pt-2 lg:gap-8 lg:pb-12 lg:pt-3 xl:gap-6 xl:pb-0 xl:pt-3">
-          {/* Banner: one message and one action, beside the story of bills paid and the road ahead */}
+          {/* Banner, after the user's mockup: greeting, headline, Enroll in One Click with Customize My Plan beside it and
+              Learn More under them, on a soft periwinkle wash; three glass picture tiles on the right (under the copy on phones) */}
           <motion.section
             ref={heroRef}
             initial={reduce ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease }}
             aria-labelledby="pre-dashboard-title"
-            className="relative isolate flex min-h-[420px] overflow-hidden max-sm:flex-col rounded-[24px] lg:min-h-[380px] xl:min-h-[360px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),radial-gradient(80%_120%_at_100%_100%,#EFFAF2_0%,rgba(239,250,242,0)_50%),linear-gradient(#FFFFFF,#FFFFFF)] ring-1 ring-slate-200/70 lg:items-center dark:bg-[radial-gradient(90%_120%_at_0%_0%,#12305C_0%,rgba(18,48,92,0)_60%),radial-gradient(80%_120%_at_100%_100%,rgba(18,63,70,0.45)_0%,rgba(18,63,70,0)_50%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10"
+            className="relative isolate grid items-center gap-6 overflow-hidden rounded-[24px] bg-[radial-gradient(70%_120%_at_0%_0%,#F4F7FF_0%,rgba(244,247,255,0)_60%),radial-gradient(55%_90%_at_72%_100%,#D3E1FD_0%,rgba(211,225,253,0)_70%),linear-gradient(#E7EEFD,#E7EEFD)] px-5 py-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] ring-1 ring-[#D6E1FA] sm:px-10 sm:py-10 lg:grid-cols-[minmax(0,500px)_minmax(0,1fr)] lg:gap-8 lg:py-11 xl:gap-12 dark:bg-[radial-gradient(90%_120%_at_0%_0%,#12305C_0%,rgba(18,48,92,0)_60%),radial-gradient(70%_120%_at_80%_100%,#262F86_0%,rgba(38,47,134,0)_65%),linear-gradient(#0B1436,#0B1436)] dark:shadow-none dark:ring-white/10"
           >
-            {/* The picture: today's steps ticked off beside a man at ease; under the headline on phones, beside the copy on larger screens */}
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 -z-10 h-[170px] max-sm:relative max-sm:inset-auto max-sm:order-2 max-sm:mx-3 max-sm:mt-4 sm:h-[220px] lg:inset-y-3 lg:left-auto lg:right-4 lg:h-auto lg:w-[calc(100%-570px)] xl:pl-0">
-              <HeroDepositArt />
-            </div>
-
-            <div className="relative w-full min-w-0 max-sm:contents sm:p-10 sm:pb-[240px] lg:max-w-[560px] lg:py-10 xl:py-9">
-              <div className="max-sm:order-1 max-sm:px-5 max-sm:pt-5">
-              <p className="text-[14px] font-medium text-slate-700 dark:text-slate-300">
+            <div className="min-w-0">
+              <div>
+              <p className="text-[15px] font-semibold text-[#1A2A8C] dark:text-blue-200">
                 {heroGreetingName ? t(heroGreetingKeys.withName, { name: heroGreetingName }) : t(heroGreetingKeys.generic)}
               </p>
-              <h1 id="pre-dashboard-title" className="mt-2 max-w-[560px] text-[28px] font-bold leading-tight text-[#0B1533] dark:text-white">
+              <h1 id="pre-dashboard-title" className="mt-2 max-w-[560px] text-[28px] font-bold leading-tight tracking-tight text-[#0F1E78] sm:text-[32px] dark:text-white">
                 {t('pre_dashboard.title')}
                 {' '}
                 <span className="text-primary dark:text-blue-300">{t('pre_dashboard.title_accent')}</span>
@@ -414,7 +410,7 @@ export function PreEnrollmentDashboard() {
               <PersonaNotice persona={persona} className="mt-4 max-w-[560px]" />
               </div>
 
-              <div className="mt-6 flex flex-col gap-3 max-sm:order-3 max-sm:mt-4 max-sm:px-5 max-sm:pb-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-1">
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2">
                 {/* Primary: one-click enrollment */}
                 <button
                   type="button"
@@ -422,7 +418,8 @@ export function PreEnrollmentDashboard() {
                   className={`group inline-flex items-center justify-between gap-3 rounded-full bg-primary text-left text-white dark:[background-color:color-mix(in_srgb,var(--color-primary)_78%,black)] sm:gap-5 sm:whitespace-nowrap shadow-[0_6px_14px_-8px_rgba(37,99,235,0.5)] transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${bannerFocus} min-h-14 py-2 pl-5 pr-2 sm:pl-6`}
                 >
                   <span className="inline-flex min-w-0 items-center gap-2.5">
-                    <AppIcon icon={Zap} />
+                    {/* A soft gold bolt, as in the mockup */}
+                    <AppIcon icon={Zap} className="fill-[#F3D9A8] text-[#F3D9A8]" />
                     <span>
                       <span className="block text-sm font-semibold leading-tight">
                         {persona?.status === 'not_eligible' ? t('demo.cta_advance') : persona?.status === 'opted_out' ? t('demo.cta_reenroll') : t('hero.one_click')}
@@ -441,12 +438,17 @@ export function PreEnrollmentDashboard() {
                   <AppIcon icon={SlidersHorizontal} />
                   {t('hero.start_enrollment')}
                 </button>
-                {/* Tertiary: a plain link that plays a short video about the plan */}
-                <button type="button" onClick={() => setVideoOpen(true)} className={`group ${TERTIARY} gap-1.5 self-start whitespace-nowrap sm:self-center ${bannerFocus}`}>
-                  <AppIcon icon={PlayCircle} />
-                  {t('hero.learn_enrollment')}
-                </button>
               </div>
+              {/* Tertiary: a plain link on its own line that plays a short video about the plan */}
+              <button type="button" onClick={() => setVideoOpen(true)} className={`group ${TERTIARY} mt-1 gap-1.5 whitespace-nowrap sm:mt-3 ${bannerFocus}`}>
+                <AppIcon icon={PlayCircle} />
+                {t('hero.learn_enrollment')}
+              </button>
+            </div>
+
+            {/* The picture: a compass at sunrise, the road to a flag and blocks rising in steps */}
+            <div className="pointer-events-none min-w-0 sm:mx-auto sm:w-full sm:max-w-[560px] lg:max-w-none">
+              <HeroCompassArt />
             </div>
 
           </motion.section>
