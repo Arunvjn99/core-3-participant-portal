@@ -18,7 +18,7 @@ import { nextIncreaseDate } from '@/features/plan/electionsData'
 import { type RiskKey } from '../../investmentCatalog'
 import { GROWTH_RATES, buildQuickEnrollmentDefaults } from '../../quickEnrollmentDefaults'
 import { useParticipantBasics } from '../../useParticipantBasics'
-import { PLAN_CONFIG, PLAN_LIMITS, employerMatch } from '../../agent/planConfig'
+import { PLAN_CONFIG, PLAN_LIMITS, employerMatch, matchBreakdown } from '../../agent/planConfig'
 import { checkEligibility, getPlanRules, submitEnrollment } from '../../agent/enrollmentService'
 import { activeSources, blendedFee, byAssetClass as assetSplit, fundColor, fundMeta, pause, round2, rowsFor, rowsTotal, sourceRows, type Election, type Row, type SourceKey } from './model'
 import { AgentMark, AnimatedNumber, ConfettiField, DrawnCheck, EdgeGlow, InfoTip, ProjectionChart, Sheet, Shimmer } from './ui'
@@ -277,8 +277,8 @@ export default function CoreEnrollment() {
       rows,
       total,
       perCheck: (salary * total) / 100 / periods,
-      // After-tax savings aren't matched
-      match: employerMatch(salary, round2(e.preTax + e.roth)),
+      // After-tax savings aren't matched; the IRS limits for pay, savings and catch-up at this age apply
+      match: employerMatch(salary, round2(e.preTax + e.roth), PLAN_CONFIG, age),
       fee: blendedFee(rows),
       projected: projectPath(e)[years],
       tax: e.preTax > 0 && e.roth > 0 ? t('enrollment.core.tax_mix', { pre: e.preTax, roth: e.roth }) : e.roth > 0 ? t('enrollment.core.tax_roth') : t('enrollment.core.tax_pre'),
@@ -306,17 +306,24 @@ export default function CoreEnrollment() {
   })()
   const badGroup = fundGroups.find((g) => rowsTotal(g.rows) !== 100)
   const cap = PLAN_CONFIG.match.capPercent
-  const fullMatch = employerMatch(salary, cap)
+  const fullMatch = employerMatch(salary, cap, PLAN_CONFIG, age)
   const rateError = f.total < PLAN_LIMITS.rate[0] || f.total > PLAN_LIMITS.rate[1]
   const fundsError = !!badGroup
   const canApprove = consent && !rateError && !fundsError && stage === 'review'
   const nextAuto = nextIncreaseDate(election.auto.cycle, now, now)
   const deferral = round2(election.preTax + election.roth)
+  /** This year's savings and employer match under the plan's formula and the US rules for 401(k) plans */
+  const matchRules = matchBreakdown({ salary, deferralPercent: deferral, afterTaxPercent: election.afterTax, age, periods })
+  /** What a source puts in over a year once the IRS limits apply: pre-tax and Roth share the deferral limit, after-tax the total limit */
+  const sourceYearly = (key: string, pct: number) =>
+    key === 'afterTax'
+      ? election.afterTax > 0 ? (matchRules.afterTax * pct) / election.afterTax : 0
+      : deferral > 0 ? (matchRules.deferrals * pct) / deferral : 0
   /** Where the contribution goes, by source; the bar is scaled to the auto-increase target */
   const sources = [
-    { key: 'preTax', label: t('enrollment.core.src_pre'), pct: election.preTax, bar: 'bg-blue-600' },
-    { key: 'roth', label: t('enrollment.core.src_roth'), pct: election.roth, bar: 'bg-indigo-400' },
-    { key: 'afterTax', label: t('enrollment.core.src_after'), pct: election.afterTax, bar: 'bg-sky-400' },
+    { key: 'preTax', label: t('enrollment.core.src_pre'), pct: election.preTax, yearly: sourceYearly('preTax', election.preTax), bar: 'bg-blue-600' },
+    { key: 'roth', label: t('enrollment.core.src_roth'), pct: election.roth, yearly: sourceYearly('roth', election.roth), bar: 'bg-indigo-400' },
+    { key: 'afterTax', label: t('enrollment.core.src_after'), pct: election.afterTax, yearly: sourceYearly('afterTax', election.afterTax), bar: 'bg-sky-400' },
   ]
   /** The bar is the whole contribution, split by source, so it is always full */
   const barMax = f.total || 1
@@ -616,6 +623,15 @@ export default function CoreEnrollment() {
     const first = nextAuto.getFullYear()
     return autoRaises(election, 12).map((r, i) => ({ year: first + i, rate: round2(r.preTax + r.roth + election.afterTax) }))
   })()
+  /** Each raise for the web view: the day it lands, the new rate, and what you'd then save in a year under the IRS limits */
+  const autoSteps = autoRaises(election, 12).map((r, i) => {
+    const when = new Date(nextAuto.getFullYear() + i, nextAuto.getMonth(), nextAuto.getDate())
+    const b = matchBreakdown({ salary, deferralPercent: round2(r.preTax + r.roth), afterTaxPercent: election.afterTax, age, periods })
+    return { date: when.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' }), rate: round2(r.preTax + r.roth + election.afterTax), yearly: b.deferrals + b.afterTax }
+  })
+  /** Where each raise goes: pre-tax (or Roth for someone saving only in Roth), or both when each source rises on its own */
+  const autoGoesTo: 'pre' | 'roth' | 'both' =
+    election.auto.sourceWise && election.preTax > 0 && election.roth > 0 ? 'both' : election.preTax > 0 || election.roth === 0 ? 'pre' : 'roth'
   // Ruled tables, as on a printed form
   const sumTable = 'w-full border-collapse text-left text-[12px]'
   const sumTh = 'border border-slate-300 bg-slate-50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500'
@@ -1574,17 +1590,25 @@ export default function CoreEnrollment() {
                       periods={periods}
                       total={f.total}
                       sources={sources}
-                      match={f.match}
-                      fullMatch={fullMatch}
-                      deferral={deferral}
+                      rules={matchRules}
                       cap={cap}
+                      trueUp={PLAN_CONFIG.match.trueUp}
+                      vestingYears={PLAN_CONFIG.vestingYears}
                       matchIntro={t('enrollment.core.match_tip_intro', { rate: matchRate, cap })}
-                      auto={{ enabled: election.auto.enabled, raiseBy: election.auto.amount.preTax, stopAt: election.auto.cap.preTax, nextDate: dateLong(nextAuto), schedule: autoSchedule }}
+                      auto={{
+                        enabled: election.auto.enabled,
+                        raiseBy: election.auto.amount.preTax,
+                        stopAt: election.auto.cap.preTax,
+                        when: t(`enrollment.core.auto_every_${election.auto.cycle}`),
+                        whenLabel: t(`enrollment.core.ed.cycle_short_${election.auto.cycle}`),
+                        goesTo: autoGoesTo,
+                        steps: autoSteps,
+                      }}
                       fundGroups={fundGroups.map((g) => ({
                         key: g.key,
                         label: g.label,
                         bar: g.bar,
-                        yearly: (salary * g.pct) / 100,
+                        yearly: sourceYearly(g.key, g.pct),
                         funds: g.rows.map((r) => ({ ticker: r.ticker, name: fundMeta(r.ticker)?.name ?? r.ticker, assetClass: fundMeta(r.ticker)?.assetClass ?? '', pct: r.pct, color: tickerColor(r.ticker) })),
                       }))}
                       investLabel={f.invest}

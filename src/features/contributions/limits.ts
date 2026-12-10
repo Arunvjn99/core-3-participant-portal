@@ -1,33 +1,9 @@
 import { EMPLOYER_MATCH_CAP_PERCENT } from '@/features/enrollment/quickEnrollmentDefaults'
 
-/** IRS plan-year limits. Verify against the plan's recordkeeper before publishing a new year. */
-export interface IrsLimits {
-  /** 402(g) elective deferral limit */
-  deferral: number
-  /** Catch-up for age 50+ */
-  catchUp: number
-  /** SECURE 2.0 catch-up for ages 60–63 (replaces the regular catch-up) */
-  superCatchUp: number
-  /** 415(c) combined employee + employer limit (excludes catch-up) */
-  annualAdditions: number
-}
+import { catchUpForAge, limitsForYear } from './irsLimits'
 
-export const IRS_LIMITS: Record<number, IrsLimits> = {
-  2025: { deferral: 23_500, catchUp: 7_500, superCatchUp: 11_250, annualAdditions: 70_000 },
-  2026: { deferral: 24_500, catchUp: 8_000, superCatchUp: 11_250, annualAdditions: 72_000 },
-}
-
-export function limitsForYear(year: number): IrsLimits {
-  const years = Object.keys(IRS_LIMITS).map(Number).sort((a, b) => a - b)
-  const usable = years.filter((y) => y <= year)
-  return IRS_LIMITS[usable.length ? usable[usable.length - 1] : years[0]]
-}
-
-export function catchUpForAge(age: number, limits: IrsLimits): number {
-  if (age >= 60 && age <= 63) return limits.superCatchUp
-  if (age >= 50) return limits.catchUp
-  return 0
-}
+// The IRS figures live in irsLimits.ts so plan rules can use them too
+export { IRS_LIMITS, catchUpForAge, limitsForYear, type IrsLimits } from './irsLimits'
 
 export interface ContributionLimitsInput {
   salary: number

@@ -43,8 +43,9 @@ function getNavItems(isEnrolled: boolean) {
       icon: APP_ICONS.home,
     },
     {
+      // Before enrolling, My Plan opens the same one-step enrollment as the dashboard's main button
       labelKey: 'nav.my_plan',
-      href: isEnrolled ? '/enrollment/manage' : '/enrollment/plan',
+      href: isEnrolled ? '/enrollment/manage' : '/enrollment/quick',
       icon: APP_ICONS.contributions,
     },
     { labelKey: 'nav.investments', href: '/investments', icon: APP_ICONS.investments },
@@ -53,8 +54,9 @@ function getNavItems(isEnrolled: boolean) {
     { labelKey: 'nav.transactions', href: '/transactions', icon: APP_ICONS.transactions },
     { labelKey: 'nav.documents', href: '/documents', icon: APP_ICONS.documents },
   ]
-  // Profile lives in the avatar menu. Before enrolling, a first-time user only needs their dashboard
-  return isEnrolled ? items : items.filter((i) => i.href === ROUTES.PRE_ENROLLMENT_DASHBOARD)
+  // Profile lives in the avatar menu. Before enrolling there's no balance, loan, request or statement yet,
+  // so only the pages that work without one show: the dashboard and the way in to enrolling
+  return isEnrolled ? items : items.slice(0, 2)
 }
 
 function isNavActive(href: string, pathname: string): boolean {
@@ -78,9 +80,8 @@ export function AppShell() {
   const toggleSearch = useAIStore((s) => s.toggleSearch)
   const openChat = useAIStore((s) => s.openChat)
   const enrollmentStatus = useEnrollmentDraftStore((s) => s.enrollmentStatus)
-  const navItems = getNavItems(enrollmentStatus === 'complete')
-  // Before enrolling there's only Dashboard (the logo) and Profile (the avatar menu), so the nav bar stays out of the way
-  const showNav = enrollmentStatus === 'complete'
+  const isEnrolled = enrollmentStatus === 'complete'
+  const navItems = getNavItems(isEnrolled)
   const [userDisplayName, setUserDisplayName] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -226,8 +227,8 @@ export function AppShell() {
 
             {/* Six items with Loans & Withdrawals: words only (the header is capped at 1280px), with slightly smaller text
                 and padding on small laptops, so the bar never runs into the logo or the icons on the right */}
-            <nav className="hidden min-w-0 flex-1 items-center justify-center lg:flex xl:gap-0.5" aria-hidden={!showNav || undefined}>
-              {showNav && navItems.map((item) => {
+            <nav className="hidden min-w-0 flex-1 items-center justify-center lg:flex xl:gap-0.5">
+              {navItems.map((item) => {
                 const active = isNavActive(item.href, location.pathname)
                 return (
                   <Link
@@ -424,7 +425,7 @@ export function AppShell() {
                       >
                         {t('nav.service_requests')}
                       </Link>
-                      {showNav && (
+                      {isEnrolled && (
                         <Link
                           role="menuitem"
                           to="/outside-assets"
@@ -474,7 +475,7 @@ export function AppShell() {
         {mobileMenuOpen && (
           <div className="border-t border-border-default bg-surface-card pb-3 lg:hidden">
             <div className="mx-auto max-w-7xl px-4">
-              {showNav && navItems.map((item) => {
+              {navItems.map((item) => {
                 const active = isNavActive(item.href, location.pathname)
                 return (
                   <Link
@@ -491,7 +492,7 @@ export function AppShell() {
                   </Link>
                 )
               })}
-              <div className={showNav ? 'mt-2 border-t border-border-default pt-2' : 'pt-2'}>
+              <div className="mt-2 border-t border-border-default pt-2">
                 {/* The bar's Help icon is hidden on phones, so Help Center is here instead */}
                 <LegalHrefLink
                   href={LEGAL.helpCenterHref}

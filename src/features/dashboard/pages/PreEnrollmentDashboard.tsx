@@ -387,21 +387,21 @@ export function PreEnrollmentDashboard() {
       <div className="bg-surface-page font-sans text-text-primary">
         <div className="w-full flex flex-col gap-10 pb-12 pt-2 lg:gap-8 lg:pb-12 lg:pt-3 xl:gap-6 xl:pb-0 xl:pt-3">
           {/* Banner, after the user's mockup: greeting, headline, Enroll in One Click with Customize My Plan beside it and
-              Learn More under them, on a soft periwinkle wash; three glass picture tiles on the right (under the copy on phones) */}
+              Learn More under them, on a white card with a faint sky wash; three glass picture tiles on the right (under the copy on phones) */}
           <motion.section
             ref={heroRef}
             initial={reduce ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease }}
             aria-labelledby="pre-dashboard-title"
-            className="relative isolate grid items-center gap-6 overflow-hidden rounded-[24px] bg-[radial-gradient(70%_120%_at_0%_0%,#F4F7FF_0%,rgba(244,247,255,0)_60%),radial-gradient(55%_90%_at_72%_100%,#D3E1FD_0%,rgba(211,225,253,0)_70%),linear-gradient(#E7EEFD,#E7EEFD)] px-5 py-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] ring-1 ring-[#D6E1FA] sm:px-10 sm:py-10 lg:grid-cols-[minmax(0,500px)_minmax(0,1fr)] lg:gap-8 lg:py-11 xl:gap-12 dark:bg-[radial-gradient(90%_120%_at_0%_0%,#12305C_0%,rgba(18,48,92,0)_60%),radial-gradient(70%_120%_at_80%_100%,#262F86_0%,rgba(38,47,134,0)_65%),linear-gradient(#0B1436,#0B1436)] dark:shadow-none dark:ring-white/10"
+            className="relative isolate grid items-center gap-6 overflow-hidden rounded-[24px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),radial-gradient(80%_120%_at_100%_100%,#EFFAF2_0%,rgba(239,250,242,0)_50%),linear-gradient(#FFFFFF,#FFFFFF)] px-5 py-6 ring-1 ring-slate-200/70 sm:px-10 sm:py-10 lg:grid-cols-[minmax(0,500px)_minmax(0,1fr)] lg:gap-8 lg:py-11 xl:gap-12 dark:bg-[radial-gradient(90%_120%_at_0%_0%,#12305C_0%,rgba(18,48,92,0)_60%),radial-gradient(80%_120%_at_100%_100%,rgba(18,63,70,0.45)_0%,rgba(18,63,70,0)_50%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10"
           >
             <div className="min-w-0">
               <div>
-              <p className="text-[15px] font-semibold text-[#1A2A8C] dark:text-blue-200">
+              <p className="text-[14px] font-medium text-slate-700 dark:text-slate-300">
                 {heroGreetingName ? t(heroGreetingKeys.withName, { name: heroGreetingName }) : t(heroGreetingKeys.generic)}
               </p>
-              <h1 id="pre-dashboard-title" className="mt-2 max-w-[560px] text-[28px] font-bold leading-tight tracking-tight text-[#0F1E78] sm:text-[32px] dark:text-white">
+              <h1 id="pre-dashboard-title" className="mt-2 max-w-[560px] text-[28px] font-bold leading-tight text-[#0B1533] dark:text-white">
                 {t('pre_dashboard.title')}
                 {' '}
                 <span className="text-primary dark:text-blue-300">{t('pre_dashboard.title_accent')}</span>
@@ -418,8 +418,7 @@ export function PreEnrollmentDashboard() {
                   className={`group inline-flex items-center justify-between gap-3 rounded-full bg-primary text-left text-white dark:[background-color:color-mix(in_srgb,var(--color-primary)_78%,black)] sm:gap-5 sm:whitespace-nowrap shadow-[0_6px_14px_-8px_rgba(37,99,235,0.5)] transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${bannerFocus} min-h-14 py-2 pl-5 pr-2 sm:pl-6`}
                 >
                   <span className="inline-flex min-w-0 items-center gap-2.5">
-                    {/* A soft gold bolt, as in the mockup */}
-                    <AppIcon icon={Zap} className="fill-[#F3D9A8] text-[#F3D9A8]" />
+                    <AppIcon icon={Zap} />
                     <span>
                       <span className="block text-sm font-semibold leading-tight">
                         {persona?.status === 'not_eligible' ? t('demo.cta_advance') : persona?.status === 'opted_out' ? t('demo.cta_reenroll') : t('hero.one_click')}
