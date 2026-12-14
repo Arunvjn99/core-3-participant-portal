@@ -11,7 +11,7 @@ import { useAIStore } from '@/core/store/aiStore'
 import { useAuth } from '@/core/hooks/useAuth'
 import { useUser } from '@/core/hooks/useUser'
 import { EnrollmentPersonalizationModal } from '../components/EnrollmentPersonalizationModal'
-import { LIBRARY_CARD_BG, LibraryArt } from '../components/LearningHubArt'
+import { LIBRARY_CARD_BG, LIBRARY_CARD_RING, LIBRARY_DESC, LIBRARY_LABEL, LIBRARY_PILL_DARK, LibraryArt } from '../components/LearningHubArt'
 import AdvisorModal from '@/features/advisors/AdvisorModal'
 import { PlanVideoModal } from '../components/PlanVideoModal'
 import { PLAN_CONFIG } from '@/features/enrollment/agent/planConfig'
@@ -395,28 +395,36 @@ export function PreEnrollmentDashboard() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease }}
             aria-labelledby="pre-dashboard-title"
-            className="relative isolate flex flex-col overflow-hidden rounded-[24px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),linear-gradient(#FFFFFF,#FFFFFF)] ring-1 ring-slate-200/70 lg:aspect-[1937/577] lg:flex-row lg:items-center dark:bg-[linear-gradient(180deg,#0E1A44_0%,#0B1436_100%)] dark:ring-white/10 lg:dark:bg-[#0B1436]"
+            className="relative isolate flex flex-col overflow-hidden rounded-[24px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),linear-gradient(#FFFFFF,#FFFFFF)] ring-1 ring-slate-200/70 lg:aspect-[1937/577] lg:flex-row lg:items-center dark:bg-[linear-gradient(180deg,#111A36_0%,#0F172F_100%)] dark:ring-[#8FA8F0]/20 lg:dark:bg-[#0F172F]"
           >
             {/* The scene, cut from the mockup with its text painted out. White with the sky wash covers its left side under
-                the copy and fades out before the calendar; dark mode dims the scene and lays navy there instead. */}
+                the copy and fades out before the calendar. Dark mode has the user's night version, already dark under
+                the copy, so it needs no wash. */}
             <img
               src="/media/banner-calendar.webp"
               alt=""
               aria-hidden
               draggable={false}
-              className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full select-none object-cover object-right lg:block dark:brightness-[0.62] dark:saturate-[1.7] dark:contrast-[1.15]"
+              className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full select-none object-cover object-right lg:block dark:lg:hidden"
             />
-            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden bg-[radial-gradient(58%_125%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_62%),linear-gradient(90deg,#FFFFFF_0%,#FFFFFF_36%,rgba(255,255,255,0.75)_47%,rgba(255,255,255,0)_62%)] lg:block dark:bg-[linear-gradient(90deg,#0B1436_0%,rgba(11,20,54,0.9)_34%,rgba(11,20,54,0.3)_62%,rgba(11,20,54,0)_82%)]" />
+            <img
+              src="/media/banner-calendar-dark.webp"
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full select-none object-cover object-right dark:lg:block"
+            />
+            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden bg-[radial-gradient(58%_125%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_62%),linear-gradient(90deg,#FFFFFF_0%,#FFFFFF_36%,rgba(255,255,255,0.75)_47%,rgba(255,255,255,0)_62%)] lg:block dark:lg:hidden" />
 
             <div className="relative min-w-0 px-5 py-6 sm:px-10 sm:py-10 lg:max-w-[620px]">
               <div>
-              <p className="text-[14px] font-medium text-slate-700 dark:text-slate-300">
+              <p className="text-[14px] font-medium text-slate-700 dark:text-[#DAE2F8]">
                 {heroGreetingName ? t(heroGreetingKeys.withName, { name: heroGreetingName }) : t(heroGreetingKeys.generic)}
               </p>
               <h1 id="pre-dashboard-title" className="mt-2 max-w-[560px] text-[28px] font-bold leading-tight text-[#0B1533] dark:text-white">
                 {t('pre_dashboard.title')}
                 {' '}
-                <span className="text-primary dark:text-blue-300">{t('pre_dashboard.title_accent')}</span>
+                <span className="text-primary dark:text-[#65BCF9]">{t('pre_dashboard.title_accent')}</span>
               </h1>
               {/* Demo participants who aren't eligible yet, or who opted out, see where they stand */}
               <PersonaNotice persona={persona} className="mt-4 max-w-[560px]" />
@@ -425,12 +433,15 @@ export function PreEnrollmentDashboard() {
               {/* Below lg: the calendar and sunrise side of the scene between the headline and the buttons, edge to edge,
                   fading in and out of the card's white */}
               <div className="pointer-events-none -mx-5 mt-4 sm:-mx-10 lg:hidden" aria-hidden>
-                <img
-                  src="/media/banner-calendar.webp"
-                  alt=""
-                  draggable={false}
-                  className="block aspect-[937/577] w-full select-none object-cover object-right [mask-image:linear-gradient(to_bottom,transparent_0%,#000_30%,#000_80%,transparent_100%)] sm:aspect-[11/5] dark:brightness-[0.62] dark:saturate-[1.7] dark:contrast-[1.15]"
-                />
+                {['/media/banner-calendar.webp', '/media/banner-calendar-dark.webp'].map((src, i) => (
+                  <img
+                    key={src}
+                    src={src}
+                    alt=""
+                    draggable={false}
+                    className={`aspect-[937/577] w-full select-none object-cover object-right [mask-image:linear-gradient(to_bottom,transparent_0%,#000_30%,#000_80%,transparent_100%)] sm:aspect-[11/5] ${i === 0 ? 'block dark:hidden' : 'hidden dark:block'}`}
+                  />
+                ))}
               </div>
 
               <div className="mt-4 flex flex-col lg:mt-6 gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2">
@@ -438,7 +449,7 @@ export function PreEnrollmentDashboard() {
                 <button
                   type="button"
                   onClick={() => navigate('/enrollment/quick')}
-                  className={`group inline-flex items-center justify-between gap-3 rounded-full bg-primary text-left text-white dark:[background-color:color-mix(in_srgb,var(--color-primary)_78%,black)] sm:gap-5 sm:whitespace-nowrap shadow-[0_6px_14px_-8px_rgba(37,99,235,0.5)] transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${bannerFocus} min-h-14 py-2 pl-5 pr-2 sm:pl-6`}
+                  className={`group inline-flex items-center justify-between gap-3 rounded-full bg-primary text-left text-white dark:[background-color:var(--color-primary-hover)] sm:gap-5 sm:whitespace-nowrap shadow-[0_6px_14px_-8px_rgba(37,99,235,0.5)] transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${bannerFocus} min-h-14 py-2 pl-5 pr-2 sm:pl-6`}
                 >
                   <span className="inline-flex min-w-0 items-center gap-2.5">
                     <AppIcon icon={Zap} />
@@ -477,10 +488,10 @@ export function PreEnrollmentDashboard() {
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 xl:gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
               {/* Enrich financial learning: the lead card, opens Enrich in a new tab. Same look and book art as the
                   Learning Hub card on the post-enrollment dashboard, with words for someone who hasn't enrolled yet */}
-              <Reveal className={`group relative isolate flex min-h-[180px] overflow-hidden rounded-[20px] ${LIBRARY_CARD_BG} p-6 text-left ring-1 ring-slate-200/70 xl:min-h-[164px] xl:py-5 md:col-span-2 xl:col-span-3 dark:ring-white/10`}>
+              <Reveal className={`group relative isolate flex min-h-[180px] overflow-hidden rounded-[20px] ${LIBRARY_CARD_BG} ${LIBRARY_CARD_RING} p-6 text-left xl:min-h-[164px] xl:py-5 md:col-span-2 xl:col-span-3`}>
                 {/* Left: what it is and the way in */}
                 <div className="relative z-10 flex flex-1 flex-col items-start justify-center sm:max-w-[56%]">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                  <p className={`flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide ${LIBRARY_LABEL}`}>
                     <GraduationCap className="h-3.5 w-3.5" aria-hidden />
                     {t('dashboard.learningHub')}
                   </p>
@@ -495,9 +506,9 @@ export function PreEnrollmentDashboard() {
                       {t('enrich.subtitle')}
                     </a>
                   </h3>
-                  <p className="mt-1 max-w-[380px] text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{t('pre_dashboard.library_desc')}</p>
-                  {/* Secondary: the same white pill as Customize My Plan, so it doesn't compete with enrolling */}
-                  <span className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-slate-900 shadow-[0_8px_20px_-10px_rgba(11,21,51,0.3)] ring-1 ring-slate-200 transition-colors group-hover:bg-slate-50 dark:bg-slate-900 dark:text-white dark:ring-white/15 dark:group-hover:bg-slate-800" aria-hidden>
+                  <p className={`mt-1 max-w-[380px] text-[13px] leading-relaxed ${LIBRARY_DESC}`}>{t('pre_dashboard.library_desc')}</p>
+                  {/* Secondary: a white pill in light mode, an outline pill on the navy in dark, so it doesn't compete with enrolling */}
+                  <span className={`mt-4 inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-slate-900 shadow-[0_8px_20px_-10px_rgba(11,21,51,0.3)] ring-1 ring-slate-200 transition-colors group-hover:bg-slate-50 ${LIBRARY_PILL_DARK}`} aria-hidden>
                     {t('postDashboard.library_cta')}
                     <AppIcon icon={ChevronRight} className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                   </span>

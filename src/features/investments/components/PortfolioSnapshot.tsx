@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { getAppDateLocale } from '@/lib/dateLocale'
-import { HEADING, MUTED_TEXT } from '@/features/enrollment/enrollmentUi'
+import { HEADING } from '@/features/enrollment/enrollmentUi'
 import { InfoTip } from '@/features/enrollment/flow/core/ui'
 import { useElectionsStore } from '@/features/plan/electionsStore'
 import { allPlanHoldings, investedBalance, signedPct } from '@/features/portfolio/portfolioData'
@@ -69,22 +69,23 @@ function PortfolioSnapshot() {
 
   return (
     <div>
-      <p className={cn('flex items-center gap-1 text-[12px] font-semibold uppercase tracking-wide', MUTED_TEXT)}>
+      <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600 sm:text-[12px] dark:text-[#BFC2DE]">
         {t('investments.snapshot_total_balance')}
         <InfoTip side="bottom" wide label={t('investments.snapshot_tip_label')} text={details} />
       </p>
-      <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className={cn('text-[32px] font-bold leading-tight tracking-tight tabular-nums sm:text-[36px]', HEADING)}>
+      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className={cn('text-[26px] font-bold leading-tight tracking-tight tabular-nums sm:text-[30px]', HEADING)}>
           ${Math.floor(totalBalance).toLocaleString()}
-          <span className="text-lg font-normal text-slate-400 dark:text-slate-500">.{(totalBalance % 1).toFixed(2).slice(2)}</span>
+          <span className="text-[14px] font-medium text-slate-500 sm:text-[16px] dark:text-[#C6C8E2]">.{(totalBalance % 1).toFixed(2).slice(2)}</span>
         </p>
+        {/* This year's return: green going up, amber going down */}
         <span
           className={cn(
-            'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold',
-            up ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200' : 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200',
+            'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold tabular-nums sm:text-[13px]',
+            up ? 'bg-[#D9F3E7] text-[#0A7A17] dark:bg-[#1C453D] dark:text-[#95F5B6]' : 'bg-amber-100/80 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200',
           )}
         >
-          {up ? <TrendingUp className="h-3 w-3" aria-hidden /> : <TrendingDown className="h-3 w-3" aria-hidden />}
+          {up ? <ArrowUp className="h-3 w-3" strokeWidth={2.75} aria-hidden /> : <ArrowDown className="h-3 w-3" strokeWidth={2.75} aria-hidden />}
           {t('investments.snapshot_ytd', { pct: signedPct(annualReturn) })}
         </span>
       </div>

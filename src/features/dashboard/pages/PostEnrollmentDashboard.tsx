@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useTheme } from '@/core/hooks/useTheme'
 import { AnimatedPage } from '@/design-system/motion/AnimatedPage'
-import { LIBRARY_CARD_BG, LibraryArt } from '../components/LearningHubArt'
+import { LIBRARY_CARD_BG, LIBRARY_CARD_RING, LIBRARY_DESC, LIBRARY_LABEL, LibraryArt } from '../components/LearningHubArt'
 import {
   TrendingUp,
   ArrowLeftRight,
@@ -97,7 +97,7 @@ const CARD_TONES = {
   /** Same wash as the Enrich card */
   blue: 'bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),radial-gradient(70%_130%_at_100%_100%,#DCE1FB_0%,rgba(220,225,251,0)_65%),linear-gradient(#F8F9FE,#F8F9FE)] ring-1 ring-slate-200/70 dark:bg-[radial-gradient(90%_120%_at_0%_0%,#12305C_0%,rgba(18,48,92,0)_60%),radial-gradient(70%_130%_at_100%_100%,#262F86_0%,rgba(38,47,134,0)_65%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10',
   /** The Learning Hub book art's own pale blue, so the image blends in wherever it lands */
-  library: `${LIBRARY_CARD_BG} ring-1 ring-slate-200/70 dark:ring-white/10`,
+  library: `${LIBRARY_CARD_BG} ${LIBRARY_CARD_RING}`,
   /** Same wash as the Ask Core AI card */
   sky: 'bg-[linear-gradient(180deg,#EAF2FF_0%,#F6F9FF_100%)] ring-1 ring-blue-100 dark:bg-[linear-gradient(180deg,rgba(59,130,246,0.16)_0%,rgba(15,23,42,1)_100%)] dark:ring-blue-400/20',
   /** Same green corner as the banner */
@@ -817,12 +817,12 @@ export default function PostEnrollmentDashboard() {
                   {/* Financial wellness library: a glass coin over an open book (the Enrich card keeps the coin on its pedestal) */}
                     <SpecCard tone="library" flat className="group relative isolate flex min-h-[168px] overflow-hidden">
                       <div className="relative z-10 flex flex-1 flex-col items-start sm:max-w-[56%]">
-                        <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                        <h2 className={`flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide ${LIBRARY_LABEL}`}>
                           <GraduationCap className="h-3.5 w-3.5" aria-hidden />
                           {t('dashboard.learningHub')}
                         </h2>
                         <h3 className="mt-1.5 text-[18px] font-bold leading-tight text-slate-900 dark:text-white">{t('enrich.subtitle')}</h3>
-                        <p className="mb-4 mt-1 max-w-[380px] text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
+                        <p className={`mb-4 mt-1 max-w-[380px] text-[13px] leading-relaxed ${LIBRARY_DESC}`}>
                           {t('enrich.intro')}
                         </p>
                         <Link to="/enrich" className={`group/cta mt-auto ${PILL_SECONDARY}`}>

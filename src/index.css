@@ -529,6 +529,12 @@ html[data-theme="dark"] [style*="linear-gradient"][style*="#DBEAFE"] {
   }
 }
 
+/* Investments hero: the picture beside the words fades into the card at its left edge */
+.inv-art-fade {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%);
+  mask-image: linear-gradient(90deg, transparent, #000 18%);
+}
+
 /* One-click "Print or save as PDF": only the summary prints, in dark ink on white, whatever the theme */
 @media print {
   body.print-summary > *:not([data-print-summary]) {

@@ -1,7 +1,7 @@
 import { useMemo, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
-import { BODY_TEXT, MUTED_TEXT } from '@/features/enrollment/enrollmentUi'
+import { PAGE_BANNER, PAGE_BANNER_PAD, PAGE_BANNER_TITLE } from '@/features/enrollment/enrollmentUi'
 import { activeLoans } from '../../planLoans'
 import { txPlan, usd } from '../txData'
 
@@ -43,6 +43,8 @@ type BannerArt = {
   w: number
   h: number
   stack: Box
+  /** The float's shape below desktop: the stack box's width over its height, spelled out for Tailwind */
+  stackAspect: string
   coin: Box & { src: string }
   sparkles: { x: number; y: number; r: number; n: number }[]
 }
@@ -53,6 +55,7 @@ const TX_ART: BannerArt = {
   w: 1894,
   h: 538,
   stack: { x: 1310, y: 20, w: 540, h: 518 },
+  stackAspect: 'aspect-[540/518]',
   coin: { src: '/media/banner-transactions-coin.webp', x: 1553, y: 45, w: 147, h: 141 },
   sparkles: [
     { x: 1541, y: 66, r: 11, n: 1 },
@@ -67,11 +70,41 @@ const LW_ART: BannerArt = {
   w: 1898,
   h: 542,
   stack: { x: 1300, y: 40, w: 560, h: 502 },
+  stackAspect: 'aspect-[560/502]',
   coin: { src: '/media/banner-loans-coin.webp', x: 1620, y: 77, w: 160, h: 175 },
   sparkles: [
     { x: 1604, y: 112, r: 11, n: 1 },
     { x: 1792, y: 150, r: 8, n: 2 },
     { x: 1776, y: 84, r: 12, n: 3 },
+  ],
+}
+
+/** Transaction Center in dark mode: the user's night version, the green stack glowing on deep green */
+const TX_ART_DARK: BannerArt = {
+  base: '/media/banner-transactions-dark-base.webp',
+  w: 1934,
+  h: 522,
+  stack: { x: 1400, y: 20, w: 510, h: 490 },
+  stackAspect: 'aspect-[510/490]',
+  coin: { src: '/media/banner-transactions-dark-coin.webp', x: 1639, y: 51, w: 133, h: 131 },
+  sparkles: [
+    { x: 1628, y: 70, r: 10, n: 1 },
+    { x: 1788, y: 99, r: 7, n: 2 },
+    { x: 1761, y: 46, r: 12, n: 3 },
+  ],
+}
+
+/** Loans and Withdrawals in dark mode: the steps glowing violet on navy, the coin's own shine marks in the picture */
+const LW_ART_DARK: BannerArt = {
+  base: '/media/banner-loans-dark-base.webp',
+  w: 1932,
+  h: 448,
+  stack: { x: 1425, y: 18, w: 483, h: 430 },
+  stackAspect: 'aspect-[483/430]',
+  coin: { src: '/media/banner-loans-dark-coin.webp', x: 1695, y: 57, w: 140, h: 143 },
+  sparkles: [
+    { x: 1681, y: 88, r: 10, n: 1 },
+    { x: 1845, y: 121, r: 7, n: 2 },
   ],
 }
 
@@ -85,9 +118,6 @@ const place = (frame: Box, b: Box): CSSProperties => ({
   width: `${(b.w / frame.w) * 100}%`,
   height: `${(b.h / frame.h) * 100}%`,
 })
-
-/** Dark mode dims the picture and the coin alike */
-const DIM = 'dark:brightness-[0.5] dark:contrast-[1.2] dark:saturate-[1.5]'
 
 /**
  * The picture as plain layers in a frame of it: the glass and art, the coin with a shine masked to its face, and the
@@ -111,12 +141,12 @@ function BannerPicture({ art, view, className }: { art: BannerArt; view: 'wide' 
             src={art.base}
             alt=""
             draggable={false}
-            className={cn('absolute max-w-none', DIM)}
+            className="absolute max-w-none"
             style={{ ...place(frame, { x: 0, y: 0, w: art.w, h: art.h }), maskImage: fade, WebkitMaskImage: fade }}
           />
         </div>
         <div className="tx-coin-settle absolute" style={place(frame, art.coin)}>
-          <div className={cn('tx-coin-bob relative h-full w-full', DIM)}>
+          <div className="tx-coin-bob relative h-full w-full">
             <img src={art.coin.src} alt="" draggable={false} className="block h-full w-full max-w-none" />
             <div
               className="absolute inset-0 overflow-hidden"
@@ -141,27 +171,40 @@ function BannerPicture({ art, view, className }: { art: BannerArt; view: 'wide' 
   )
 }
 
-/** Each banner's colours (Tailwind needs them spelled out in full) and its picture */
+/**
+ * Each banner's colours (Tailwind needs them spelled out in full) and its pictures. Dark mode has its own picture,
+ * from the user's night versions, and its own colours taken from them.
+ */
 const THEMES = {
-  /** Transaction Center: grey-green glass, deep green ink */
+  /** Transaction Center: grey-green glass and deep green ink; at night deep green with mint figures */
   green: {
     art: TX_ART,
+    dark: TX_ART_DARK,
     ink: 'text-[#0F3D2C] dark:text-white',
-    icon: 'text-emerald-700 dark:text-emerald-300',
-    card: 'bg-[radial-gradient(70%_100%_at_100%_100%,#DCEBD6_0%,rgba(220,235,214,0)_70%),linear-gradient(#F3F5F1,#F3F5F1)] dark:bg-[radial-gradient(70%_100%_at_100%_100%,rgba(34,84,56,0.45)_0%,rgba(34,84,56,0)_70%),linear-gradient(#0C1C1A,#0C1C1A)]',
-    darkWash: 'bg-[linear-gradient(90deg,#0C1C1A_0%,rgba(12,28,26,0.95)_52%,rgba(12,28,26,0.55)_68%,rgba(12,28,26,0.15)_86%,rgba(12,28,26,0)_100%)]',
-    stackAspect: 'aspect-[540/518]',
+    figure: 'text-[#0F3D2C] dark:text-[#DCFAE6]',
+    label: 'text-slate-600 dark:text-[#CFDBE1]',
+    muted: 'text-slate-500 dark:text-[#B6C4CA]',
+    icon: 'text-emerald-700 dark:text-[#E5FDF0]',
+    tile: 'dark:bg-[#054735]',
+    rule: 'border-slate-900/[0.08] dark:border-[#CFEBDD]/15',
+    divide: 'divide-slate-900/[0.08] dark:divide-[#CFEBDD]/15',
+    card: 'bg-[radial-gradient(70%_100%_at_100%_100%,#DCEBD6_0%,rgba(220,235,214,0)_70%),linear-gradient(#F3F5F1,#F3F5F1)] dark:bg-[linear-gradient(180deg,#0A201E_0%,#07191A_50%,#071B1B_100%)] dark:ring-[#3E8F6E]/35',
     /** How wide the copy runs over the picture before its art */
     copy: 'lg:w-[64%] xl:w-[60%]',
   },
-  /** Loans and Withdrawals: lavender glass, deep indigo ink */
+  /** Loans and Withdrawals: lavender glass and deep indigo ink; at night navy with violet light */
   violet: {
     art: LW_ART,
+    dark: LW_ART_DARK,
     ink: 'text-[#16134F] dark:text-white',
-    icon: 'text-violet-600 dark:text-violet-300',
-    card: 'bg-[radial-gradient(70%_100%_at_100%_100%,#E0DDFB_0%,rgba(224,221,251,0)_70%),linear-gradient(#F7F6FD,#F7F6FD)] dark:bg-[radial-gradient(70%_100%_at_100%_100%,rgba(88,80,200,0.35)_0%,rgba(88,80,200,0)_70%),linear-gradient(#0E1236,#0E1236)]',
-    darkWash: 'bg-[linear-gradient(90deg,#0E1236_0%,rgba(14,18,54,0.95)_52%,rgba(14,18,54,0.55)_68%,rgba(14,18,54,0.15)_86%,rgba(14,18,54,0)_100%)]',
-    stackAspect: 'aspect-[560/502]',
+    figure: 'text-[#16134F] dark:text-white',
+    label: 'text-slate-600 dark:text-[#DCDFFA]',
+    muted: 'text-slate-500 dark:text-[#ADB2D0]',
+    icon: 'text-violet-600 dark:text-[#D6C0FF]',
+    tile: 'dark:bg-[#363283]',
+    rule: 'border-slate-900/[0.08] dark:border-[#C7CCFF]/15',
+    divide: 'divide-slate-900/[0.08] dark:divide-[#C7CCFF]/15',
+    card: 'bg-[radial-gradient(70%_100%_at_100%_100%,#E0DDFB_0%,rgba(224,221,251,0)_70%),linear-gradient(#F7F6FD,#F7F6FD)] dark:bg-[linear-gradient(90deg,#0E142D_0%,#12173E_55%)] dark:ring-[#6E6FE0]/35',
     copy: 'lg:w-[64%]',
   },
 } as const
@@ -181,56 +224,58 @@ function CenterBanner({ theme, titleId, title, subtitle }: { theme: keyof typeof
     { label: t('tx.center.plan_balance'), value: usd(plan.balance), sub: plan.name },
     { label: t('tx.center.vested'), value: usd(plan.vested), sub: t('tx.center.vested_sub', { pct: vestedPct }) },
   ]
-  const rule = 'border-slate-900/[0.08] dark:border-white/10'
 
   return (
     <section
       aria-labelledby={titleId}
-      className={cn(
-        'relative isolate overflow-hidden rounded-[24px] shadow-[inset_0_0_0_2px_rgba(255,255,255,0.75)] ring-1 ring-slate-200/80 lg:flex lg:items-center dark:shadow-none dark:ring-white/10',
-        th.card,
-      )}
+      className={cn(PAGE_BANNER, th.card)}
     >
-      {/* Desktop: the picture at the card's height on its right edge */}
-      <BannerPicture art={th.art} view="wide" className="absolute inset-0 -z-10 hidden overflow-hidden lg:block" />
-      {/* Dark: the card's colour under the copy, fading out before the art */}
-      <span aria-hidden className={cn('pointer-events-none absolute inset-0 -z-10 hidden dark:lg:block', th.darkWash)} />
+      {/* Desktop: the picture at the card's height on its right edge, the night version in dark mode */}
+      <BannerPicture art={th.art} view="wide" className="absolute inset-0 -z-10 hidden overflow-hidden lg:block dark:lg:hidden" />
+      <BannerPicture art={th.dark} view="wide" className="absolute inset-0 -z-10 hidden overflow-hidden dark:lg:block" />
 
-      <div className={cn('relative min-w-0 px-5 py-5 sm:px-8 lg:px-10 lg:py-6 xl:px-11', th.copy)}>
+      <div className={cn('relative min-w-0', PAGE_BANNER_PAD, th.copy)}>
         {/* Below desktop: the art alone, floated so the title and the line under it wrap around it */}
-        <BannerPicture
-          art={th.art}
-          view="stack"
-          className={cn(
-            'relative float-right -mr-2 -mt-2 mb-1 ml-3 w-[104px] [mask-image:radial-gradient(closest-side,#000_62%,transparent_96%)] sm:-mr-3 sm:w-[112px] lg:hidden',
-            th.stackAspect,
-          )}
-        />
-        <h1 id={titleId} className={cn('text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]', th.ink)}>
+        {[th.art, th.dark].map((art) => (
+          <BannerPicture
+            key={art.base}
+            art={art}
+            view="stack"
+            className={cn(
+              'relative float-right -mr-2 -mt-2 mb-1 ml-3 w-[104px] [mask-image:radial-gradient(closest-side,#000_62%,transparent_96%)] sm:-mr-3 sm:w-[112px] lg:hidden',
+              art === th.art ? 'dark:hidden' : 'hidden dark:block dark:lg:hidden',
+              art.stackAspect,
+            )}
+          />
+        ))}
+        <h1 id={titleId} className={cn(PAGE_BANNER_TITLE, th.ink)}>
           {title}
         </h1>
-        <p className={cn('mt-1 text-pretty text-[15px] leading-snug', BODY_TEXT)}>{subtitle}</p>
+        <p className={cn('mt-1 text-pretty text-[15px] leading-snug', th.label)}>{subtitle}</p>
 
         {/* What you have: the plan and what is vested, side by side from tablet up */}
-        <dl className={cn('clear-both mt-3.5 grid divide-y border-y py-3.5 sm:grid-cols-2 sm:divide-x sm:divide-y-0', rule, 'divide-slate-900/[0.08] dark:divide-white/10')}>
+        <dl className={cn('clear-both mt-3.5 grid divide-y border-y py-3.5 sm:grid-cols-2 sm:divide-x sm:divide-y-0', th.rule, th.divide)}>
           {items.map((it) => (
             <div key={it.label} className="min-w-0 py-2 first:pt-0 last:pb-0 sm:px-6 sm:py-0 sm:first:pl-0 sm:last:pr-0 lg:first:pl-1 xl:px-8">
-              <dt className={cn('text-[14px] font-semibold', BODY_TEXT)}>{it.label}</dt>
-              <dd className={cn('mt-0.5 text-[26px] font-bold leading-tight tracking-tight tabular-nums sm:text-[30px]', th.ink)}>{it.value}</dd>
-              <dd className={cn('mt-0.5 text-pretty text-[14px] leading-snug', MUTED_TEXT)}>{it.sub}</dd>
+              <dt className={cn('text-[14px] font-semibold', th.label)}>{it.label}</dt>
+              <dd className={cn('mt-0.5 text-[26px] font-bold leading-tight tracking-tight tabular-nums sm:text-[30px]', th.figure)}>{it.value}</dd>
+              <dd className={cn('mt-0.5 text-pretty text-[14px] leading-snug', th.muted)}>{it.sub}</dd>
             </div>
           ))}
         </dl>
 
         {/* What you owe: one line with the coins, the label, the amount and what it costs a month */}
         <dl className="mt-2.5 flex items-center gap-4 lg:pl-1">
-          <span aria-hidden className={cn('flex shrink-0 items-center border-r pr-4', rule)}>
-            <CoinStack className={cn('h-7 w-7', th.icon)} />
+          {/* In dark mode the coins sit on a small tile of the banner's colour, as in the night versions */}
+          <span aria-hidden className={cn('flex shrink-0 items-center border-r pr-4', th.rule)}>
+            <span className={cn('flex h-7 w-7 items-center justify-center rounded-[9px] dark:h-8 dark:w-8', th.tile)}>
+              <CoinStack className={cn('h-7 w-7 dark:h-5 dark:w-5', th.icon)} />
+            </span>
           </span>
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-0.5">
-            <dt className={cn('text-[14px] font-semibold', BODY_TEXT)}>{t('tx.center.loan_balance')}</dt>
-            <dd className={cn('text-[24px] font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]', th.ink)}>{usd(owed)}</dd>
-            <dd className={cn('text-[14px]', MUTED_TEXT)}>
+            <dt className={cn('text-[14px] font-semibold', th.label)}>{t('tx.center.loan_balance')}</dt>
+            <dd className={cn('text-[24px] font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]', th.figure)}>{usd(owed)}</dd>
+            <dd className={cn('text-[14px]', th.muted)}>
               {loans.length ? t('tx.center.loan_balance_sub', { count: loans.length, payment: usd(monthly) }) : t('tx.center.no_loans')}
             </dd>
           </div>

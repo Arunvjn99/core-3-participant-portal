@@ -15,6 +15,15 @@ export const DIVIDE = 'divide-slate-200/80 dark:divide-white/10'
 export const SECTION_LABEL = 'text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400'
 export const CARD_TITLE = cn('text-base font-bold leading-tight', HEADING)
 
+/**
+ * The banner at the top of Investments, Cash Access and Transactions, so the three pages open the same way: one frame,
+ * one height from tablet up (the copy is centred in it) and one title size. Each page adds its own colours and art.
+ */
+export const PAGE_BANNER =
+  'relative isolate overflow-hidden rounded-[24px] shadow-[inset_0_0_0_2px_rgba(255,255,255,0.75)] ring-1 ring-slate-200/80 sm:flex sm:min-h-[325px] sm:items-center md:min-h-[300px] lg:min-h-[325px] xl:min-h-[281px] dark:shadow-none dark:ring-white/10'
+export const PAGE_BANNER_PAD = 'w-full px-5 py-5 sm:px-8 lg:px-10 lg:py-6 xl:px-11'
+export const PAGE_BANNER_TITLE = 'text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]'
+
 const CARD_SHAPE = 'rounded-[20px] shadow-[0_12px_32px_-28px_rgba(11,21,51,0.45)]'
 
 /** Card surfaces from the dashboards. */

@@ -29,20 +29,26 @@ const LIBRARY_ART =
 /** A shorter fade than the coin's, so the yellow sun behind the book stays whole */
 const LIBRARY_FADE = { WebkitMaskImage: 'linear-gradient(to right, transparent, #000 24%)', maskImage: 'linear-gradient(to right, transparent, #000 24%)' }
 
-/** Card background the book art is made to sit on: the art's own pale blue in light mode, the coin card's navy in dark */
+/** Card background the book art is made to sit on: the art's own pale blue in light mode, its night navy in dark */
 export const LIBRARY_CARD_BG =
-  'bg-[linear-gradient(100deg,#ECF5FD_0%,#E5F0FE_55%,#E6EFFE_100%)] dark:bg-[radial-gradient(150%_175%_at_100%_35%,#1A2250_0%,#121A3C_54%,#0B1436_100%)]'
+  'bg-[linear-gradient(100deg,#ECF5FD_0%,#E5F0FE_55%,#E6EFFE_100%)] dark:bg-[linear-gradient(90deg,#111C3A_0%,#121C3E_45%,#141E4E_100%)]'
+/** The Learning Hub card's edge, label and line, matched to the night art in dark mode */
+export const LIBRARY_CARD_RING = 'ring-1 ring-slate-200/70 dark:ring-[#2C3566]'
+export const LIBRARY_LABEL = 'text-text-secondary dark:text-[#4C93F5]'
+export const LIBRARY_DESC = 'text-slate-600 dark:text-[#D5DEF9]'
+/** Dark mode's way in: an outline pill on the navy, so the card's button stays secondary to the screen's one blue one */
+export const LIBRARY_PILL_DARK = 'dark:bg-white/5 dark:text-white dark:shadow-none dark:ring-white/15 dark:group-hover:bg-white/10'
 
 /**
- * The Learning Hub card's scene on the post-enrollment dashboard: a glass coin over an open book. There is no night
- * render of it yet, so dark mode keeps the Enrich card's night coin. The card needs `relative isolate overflow-hidden
+ * The Learning Hub card's scene: a glass coin over an open book. Dark mode has the user's night version, cut to the
+ * same frame so the book and coin stay put when the theme changes. The card needs `relative isolate overflow-hidden
  * group` and LIBRARY_CARD_BG, with its text above this (z-10) and kept to about the left half.
  */
 export function LibraryArt() {
   return (
     <div className="pointer-events-none absolute inset-0 hidden sm:block" aria-hidden>
       <img src="/media/learning-hub-library.webp" alt="" width={844} height={476} className={`${LIBRARY_ART} dark:hidden`} style={LIBRARY_FADE} />
-      <img src="/media/learning-hub-coin-dark.webp" alt="" width={1000} height={667} className={`${ART} hidden dark:block`} style={FADE} />
+      <img src="/media/learning-hub-library-dark.webp" alt="" width={972} height={548} className={`${LIBRARY_ART} hidden dark:block`} style={LIBRARY_FADE} />
     </div>
   )
 }
