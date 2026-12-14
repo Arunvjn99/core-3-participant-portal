@@ -5,8 +5,8 @@ import { cn } from '@/lib/cn'
 import { getAppDateLocale } from '@/lib/dateLocale'
 import { useElectionsStore } from '@/features/plan/electionsStore'
 import { downloadCsv } from '@/features/plan/downloadCsv'
-import { PLAN_DEFAULT_ALLOCATION } from '@/features/plan/electionsData'
-import { PLANS, allHoldings, holdingsFor, investedBalance, type Holding } from './portfolioData'
+import { allPlanHoldings, investedBalance, planHoldings, type Holding } from './portfolioData'
+import { useAccounts } from './usePlanAccount'
 import { PILL_SECONDARY } from '@/features/enrollment/enrollmentUi'
 import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
 import { FIELD, TABLE_HEAD, TABLE_WRAP } from '@/features/investments/invStyles'
@@ -20,23 +20,14 @@ export function PortfolioInvestmentsTable() {
   const { t } = useTranslation()
   const locale = getAppDateLocale()
   const election = useElectionsStore((s) => s.investment)
+  // All Plans adds up to the Total Balance at the top of the page; each plan to its own balance
+  const { plans } = useAccounts()
   const [planId, setPlanId] = useState('all')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'current', dir: 'desc' })
 
-  const holdings = useMemo(() => {
-    const k = allHoldings(election)
-    if (planId === '401k') return k
-    const ps = holdingsFor(PLANS[1].balance, PLAN_DEFAULT_ALLOCATION)
-    if (planId === 'profit-sharing') return ps
-    const map = new Map<string, Holding>()
-    for (const h of [...k, ...ps]) {
-      const cur = map.get(h.ticker)
-      if (cur) map.set(h.ticker, { ...cur, value: cur.value + h.value, units: Math.round((cur.units + h.units) * 1000) / 1000 })
-      else map.set(h.ticker, h)
-    }
-    return [...map.values()]
-  }, [election, planId])
+  const plan = plans.find((p) => p.id === planId)
+  const holdings = plan ? planHoldings(election, plan) : allPlanHoldings(election)
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -92,7 +83,7 @@ export function PortfolioInvestmentsTable() {
             <span className="sr-only">{t('portfolio.select_plan')}</span>
             <select value={planId} onChange={(e) => setPlanId(e.target.value)} className={`${field} w-full sm:w-auto`}>
               <option value="all">{t('portfolio.all_plans')}</option>
-              {PLANS.map((p) => (
+              {plans.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
@@ -154,7 +145,6 @@ export function PortfolioInvestmentsTable() {
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{t('portfolio.sample_note')}</p>
     </CenterCard>
   )
 }

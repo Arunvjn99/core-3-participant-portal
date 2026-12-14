@@ -22,12 +22,11 @@ export default function RolloverMoneyType() {
       <StepIntro title={t('tx.rollover.money_title')} sub={t('tx.rollover.money_sub')} />
 
       <Panel>
-        <ChoiceGroup label={t('tx.rollover.money_label')} className="sm:grid-cols-2">
+        <ChoiceGroup label={t('tx.rollover.money_label')} value={d.money} onValueChange={(money) => set({ money })} className="sm:grid-cols-2">
           {ROLLOVER_MONEY.map((money) => (
             <ChoiceCard
               key={money}
-              selected={d.money === money}
-              onSelect={() => set({ money })}
+              value={money}
               disabled={!moneyAllowed(d.from, money)}
               title={t(`tx.rollover.money.${money}`)}
               desc={t(`tx.rollover.money_desc.${money}`)}

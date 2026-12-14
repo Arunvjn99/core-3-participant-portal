@@ -1,4 +1,5 @@
-import { PERIODS } from '@/features/plan/electionsData'
+import { PERIODS, deferralPercents } from '@/features/plan/electionsData'
+import { employerMatch } from '@/features/enrollment/agent/planConfig'
 import type { Deferral } from '@/features/plan/electionsData'
 import { activeLoans, recentLoanPaymentDates } from './planLoans'
 
@@ -10,7 +11,7 @@ export interface ActivityRow {
   id: string
   at: number
   kind: ActivityKind
-  planId: '401k' | 'profit-sharing'
+  planId: '401k' | '457b'
   amount: number
 }
 
@@ -41,31 +42,37 @@ function payDates(frequency: string, now: number, count: number): number[] {
   return out
 }
 
-export function buildActivity(opts: { deferral: Deferral; salary: number; frequency: string; balance: number; now: number }): ActivityRow[] {
-  const { deferral, salary, frequency, balance, now } = opts
+/**
+ * `secondRate`: percent of pay saved in a 457(b) the participant enrolled in, if any. What comes out of each paycheck
+ * is everything they elected, after-tax included, and the match is the plan's own rule on pre-tax and Roth, the same
+ * figures the dashboard and enrollment show.
+ */
+export function buildActivity(opts: { deferral: Deferral; salary: number; frequency: string; balance: number; now: number; secondRate?: number }): ActivityRow[] {
+  const { deferral, salary, frequency, balance, now, secondRate } = opts
   const periods = PERIODS[frequency] ?? 12
   const rows: ActivityRow[] = []
 
-  const pctPerSource = (v: number) => (deferral.unit === 'percent' ? v : (v * periods * 100) / salary)
-  const totalPct = pctPerSource(deferral.preTax) + pctPerSource(deferral.roth)
-  const myDeferral = deferral.unit === 'dollar' ? deferral.preTax + deferral.roth : round2((salary * totalPct) / 100 / periods)
-  const employer = round2((salary * Math.min(totalPct, 6)) / 100 / periods)
+  const pct = deferralPercents(deferral, salary, periods)
+  const myDeferral = round2((salary * pct.total) / 100 / periods)
+  const employer = round2(employerMatch(salary, pct.matchable) / periods)
+  const second = secondRate ? round2((salary * secondRate) / 100 / periods) : 0
 
   payDates(frequency, now, 10).forEach((at, i) => {
     if (myDeferral > 0) rows.push({ id: `def-${i}`, at, kind: 'deferral', planId: '401k', amount: myDeferral })
     if (employer > 0) rows.push({ id: `emp-${i}`, at, kind: 'employer', planId: '401k', amount: employer })
+    if (second > 0) rows.push({ id: `def2-${i}`, at, kind: 'deferral', planId: '457b', amount: second })
   })
   // Each plan loan is repaid monthly, from the same records as the dashboard's loan card
   const loans = activeLoans(now)
   recentLoanPaymentDates(now, 3).forEach((at, i) => {
     loans.forEach((loan) => rows.push({ id: `loan-${loan.ref}-${i}`, at, kind: 'loan_repayment', planId: loan.planId, amount: loan.payment }))
   })
-  // Quarterly dividend reinvestment and a yearly profit-sharing contribution.
+  // Quarterly dividend reinvestment, and the employer's yearly profit-sharing contribution into the 401(k)
   for (let i = 0; i < 2; i++) {
     const q = Math.floor(new Date(now).getMonth() / 3) - i
     const at = new Date(new Date(now).getFullYear(), q * 3, 0).getTime()
     rows.push({ id: `div-${i}`, at, kind: 'dividend', planId: '401k', amount: round2(balance * 0.0007) })
   }
-  rows.push({ id: 'ps-0', at: new Date(new Date(now).getFullYear(), 0, 31).getTime(), kind: 'employer', planId: 'profit-sharing', amount: 1200 })
+  rows.push({ id: 'ps-0', at: new Date(new Date(now).getFullYear(), 0, 31).getTime(), kind: 'employer', planId: '401k', amount: 1200 })
   return rows.filter((r) => r.at <= now).sort((a, b) => b.at - a.at)
 }

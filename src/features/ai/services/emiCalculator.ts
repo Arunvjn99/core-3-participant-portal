@@ -1,4 +1,7 @@
-export const LOAN_AI_ANNUAL_RATE_PERCENT = 8
+import { LOAN_RULES } from '@/features/transactions/tx/txData'
+
+/** The plan's loan rate, the same one the loan pages quote */
+export const LOAN_AI_ANNUAL_RATE_PERCENT: number = LOAN_RULES.ratePct
 export const LOAN_AI_TENURE_MONTHS = 36
 
 export function calculateEMI(principal: number, annualRatePercent: number, tenureMonths: number): number {

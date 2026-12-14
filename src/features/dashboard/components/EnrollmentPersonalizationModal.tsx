@@ -17,7 +17,7 @@ import {
 import { cn } from '@/lib/cn'
 import { RangeSlider } from '@/design-system/components/RangeSlider'
 import { useEnrollmentDraftStore } from '@/core/store/enrollmentDraftStore'
-import { ACCOUNT_BALANCE, retirementAgeRange } from '@/features/enrollment/enrollmentMath'
+import { accountBalance, retirementAgeRange } from '@/features/enrollment/enrollmentMath'
 import { ALL_US_STATES, POPULAR_LOCATIONS } from '@/lib/usStates'
 
 function getAgeInsight(retirementAge: number, _currentAge: number, yearsUntilRetirement: number) {
@@ -190,8 +190,8 @@ export function EnrollmentPersonalizationModal({ isOpen, onClose, onComplete, us
   const [locationSearch, setLocationSearch] = useState('')
   const [selectedLocation, setSelectedLocation] = useState('')
   const [showSuggestions, setShowSuggestions] = useState(false)
-  // Starts at the 401(k) account balance, the same figure Account Summary shows
-  const [savingsAmount, setSavingsAmount] = useState(() => ACCOUNT_BALANCE.toLocaleString())
+  // Starts at the participant's Total Balance, the same figure every page shows
+  const [savingsAmount, setSavingsAmount] = useState(() => accountBalance().toLocaleString())
   const [riskTolerance, setRiskTolerance] = useState<string>('balanced')
 
   const [birthMonth, setBirthMonth] = useState('January')

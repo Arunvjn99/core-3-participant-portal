@@ -5,6 +5,7 @@ import { LOAN_AI_STATE_KEY, LOAN_PROCESSING_FEE, LOAN_OTHER_CHARGES, netLoanAmou
 import type { LocalAIResult, LocalFlowState } from '../../store/flowTypes'
 import { LOAN_AI_ANNUAL_RATE_PERCENT, LOAN_AI_TENURE_MONTHS, generateSchedule } from '../emiCalculator'
 import { purposeToLoanTypeId, type LoanFlowPurpose } from '../parseLoanInput'
+import { LOAN_RULES, type LoanKind } from '@/features/transactions/tx/txData'
 
 function money(n: number): string {
   return `$${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
@@ -12,6 +13,12 @@ function money(n: number): string {
 
 function disbursementLabel(method: 'eft' | 'check'): string {
   return method === 'eft' ? 'Bank transfer (ACH)' : 'Check (mailed)'
+}
+
+/** The plan's term range for the loan's purpose: up to 5 years, or 15 for a home purchase */
+function loanTerms(loanAI: LoanAIState): { minMonths: number; maxMonths: number } {
+  const kind = purposeToLoanTypeId((loanAI.data.purpose ?? 'general') as LoanFlowPurpose) as LoanKind
+  return LOAN_RULES.terms[kind] ?? LOAN_RULES.terms.general
 }
 
 function clampTenure(months: number, min = 12, max = 60, step = 12): number {
@@ -24,14 +31,16 @@ function guidedNextState(loanAI: LoanAIState, extra: Record<string, unknown> = {
 }
 
 function buildSimulatorPayload(loanAI: LoanAIState, maxLoan: number): LoanSimulatorCardPayload {
+  // The plan's own limits: the smallest loan, the amount step and the term range the loan pages use
   const maxAmount = maxLoan
-  const minAmount = maxAmount < 500 ? maxAmount : 500
-  const step = 100
+  const minAmount = Math.min(LOAN_RULES.minAmount, maxAmount)
+  const step = LOAN_RULES.step
   const rawAmt = loanAI.data.amount ?? maxAmount
   const snapped = Math.round(rawAmt / step) * step
   const amount = Math.min(maxAmount, Math.max(minAmount, snapped))
-  const tenureMonths = clampTenure(loanAI.data.tenureMonths ?? LOAN_AI_TENURE_MONTHS)
-  return { amount, minAmount, maxAmount, annualRatePercent: LOAN_AI_ANNUAL_RATE_PERCENT, tenureMonths, minTenureMonths: 12, maxTenureMonths: 60, tenureStep: 12, amountStep: step }
+  const terms = loanTerms(loanAI)
+  const tenureMonths = clampTenure(loanAI.data.tenureMonths ?? LOAN_AI_TENURE_MONTHS, terms.minMonths, terms.maxMonths)
+  return { amount, minAmount, maxAmount, annualRatePercent: LOAN_AI_ANNUAL_RATE_PERCENT, tenureMonths, minTenureMonths: terms.minMonths, maxTenureMonths: terms.maxMonths, tenureStep: 12, amountStep: step }
 }
 
 function buildReviewPayload(loanAI: LoanAIState): ReviewCardPayload {
@@ -61,7 +70,7 @@ export function startGuidedLoanFlow(amount: number, purpose: string, financials:
   return {
     messages: [
       assistantMessage(
-        [`Here is a quick summary based on your current account:`, '', `Vested balance: approximately ${money(financials.vestedBalance)}`, `Maximum loan available in this flow: ${money(financials.maxLoan)}`, '', `A loan at this amount is within your eligible range. Select Continue when you are ready to review repayment terms.`].join('\n'),
+        [`Here is a quick summary based on your current account:`, '', `Vested balance: ${money(financials.vestedBalance)}`, `Most you can borrow now: ${money(financials.maxLoan)}`, '', `A loan at this amount is within your eligible range. Select Continue when you are ready to review repayment terms.`].join('\n'),
         { suggestions: ['Continue', 'Tell me more'] },
       ),
     ],
@@ -82,7 +91,7 @@ export function runGuidedLoanFlow(state: LocalFlowState, input: string, structur
       const step = p.amountStep ?? 100
       let amount = Math.round(structured.amount / step) * step
       amount = Math.min(p.maxAmount, Math.max(p.minAmount, amount))
-      const tenureMonths = clampTenure(structured.tenureMonths)
+      const tenureMonths = clampTenure(structured.tenureMonths, p.minTenureMonths, p.maxTenureMonths)
       const nextLoan: LoanAIState = { ...loanAI, step: 'configuration', data: { ...loanAI.data, amount, tenureMonths } }
       const payload: SelectionCardPayload = { title: 'Where should we send it?', options: [{ label: 'Bank transfer (ACH)', value: 'eft' }, { label: 'Check (mailed)', value: 'check' }], insight: 'ACH is usually quickest; a mailed check often lands in about 5–7 business days.' }
       return { messages: [assistantMessage('Please select your preferred disbursement method below.', { interactiveType: 'selection_card', interactivePayload: payload })], nextState: guidedNextState(nextLoan, { maxLoan }) }
@@ -109,7 +118,7 @@ export function runGuidedLoanFlow(state: LocalFlowState, input: string, structur
 
     if (loanAI.step === 'review' && (structured.action === 'review_card_submit' || structured.action === 'SUBMIT_LOAN')) {
       const nextLoan: LoanAIState = { ...loanAI, step: 'success' }
-      const successPayload: SuccessCardPayload = { title: 'Request submitted successfully', description: 'Your loan application has been received.', processingTime: 'Typically processed within 1–2 business days', reassuranceMessage: 'A confirmation email will be sent to your registered address.', actionLabel: 'Go to loan centre' }
+      const successPayload: SuccessCardPayload = { title: 'Request submitted successfully', description: 'Your loan application has been received.', processingTime: `Usually ${LOAN_RULES.processingDays} business days from approval`, reassuranceMessage: 'A confirmation email will be sent to your registered address.', actionLabel: 'Go to loan centre' }
       return { messages: [assistantMessage('Your loan application has been submitted. Please review the next steps below.', { interactiveType: 'loan_success_card', interactivePayload: successPayload })], nextState: guidedNextState(nextLoan, { maxLoan }) }
     }
 
@@ -128,9 +137,8 @@ export function runGuidedLoanFlow(state: LocalFlowState, input: string, structur
   if (loanAI.step === 'simulation') {
     if (isNegative(trimmed)) return { messages: [assistantMessage('Understood — type **apply loan** whenever you would like to restart.')], nextState: null }
     if (isAffirmative(trimmed)) {
-      const tenureMonths = clampTenure(loanAI.data.tenureMonths ?? LOAN_AI_TENURE_MONTHS)
       const p = buildSimulatorPayload(loanAI, maxLoan)
-      const nextLoan: LoanAIState = { ...loanAI, step: 'configuration', data: { ...loanAI.data, amount: p.amount, tenureMonths } }
+      const nextLoan: LoanAIState = { ...loanAI, step: 'configuration', data: { ...loanAI.data, amount: p.amount, tenureMonths: p.tenureMonths } }
       const payload: SelectionCardPayload = { title: 'Select disbursement method', options: [{ label: 'Bank transfer (ACH)', value: 'eft' }, { label: 'Check (mailed)', value: 'check' }], insight: 'ACH transfers are typically processed within 1–3 business days; mailed cheques usually arrive within 5–7 business days.' }
       return { messages: [assistantMessage('Please select your preferred method for receiving the loan funds.', { interactiveType: 'selection_card', interactivePayload: payload })], nextState: guidedNextState(nextLoan, { maxLoan }) }
     }
@@ -140,7 +148,7 @@ export function runGuidedLoanFlow(state: LocalFlowState, input: string, structur
   if (loanAI.step === 'review') {
     if (isAffirmative(trimmed)) {
       const nextLoan: LoanAIState = { ...loanAI, step: 'success' }
-      const successPayload: SuccessCardPayload = { title: 'Sent — you\'re in the queue', description: 'We\'ve got your request.', processingTime: 'Usually a day or two', reassuranceMessage: 'You\'ll get an email so it\'s not just floating in the void.', actionLabel: 'Go to loan center' }
+      const successPayload: SuccessCardPayload = { title: 'Sent — you\'re in the queue', description: 'We\'ve got your request.', processingTime: `Usually ${LOAN_RULES.processingDays} business days from approval`, reassuranceMessage: 'You\'ll get an email so it\'s not just floating in the void.', actionLabel: 'Go to loan center' }
       return { messages: [assistantMessage('Your application has been submitted successfully.', { interactiveType: 'loan_success_card', interactivePayload: successPayload })], nextState: guidedNextState(nextLoan, { maxLoan }) }
     }
     return { messages: [assistantMessage('Please confirm your details on the card above, then select Submit — or type **yes** to proceed.', { interactiveType: 'loan_review_card', interactivePayload: buildReviewPayload(loanAI) })], nextState: guidedNextState(loanAI, { maxLoan }) }

@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Check, FlaskConical, MessageSquarePlus, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { ENV } from '@/lib/constants'
 import { useAuth } from '@/core/hooks/useAuth'
 import { useBottomClearance } from '@/lib/useBottomClearance'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useFeedbackUiStore } from '@/core/store/feedbackUiStore'
+import { useAIStore } from '@/core/store/aiStore'
+import { LoanAssistantDemoControls } from '@/features/loan-assistant/components/DemoControls'
 import { AppIcon, ICON_TILE_TONE } from '@/design-system/icons'
 import { useDemoStore } from './demoStore'
 import { PERSONAS, initials, personaById } from './personas'
@@ -23,6 +26,8 @@ const TAB_LABEL = 'hidden whitespace-nowrap sm:inline'
  * so they never cover its buttons:
  * - Prototype Demo (demo mode only): pick one of five participants to see the portal as they would. On the sign-in
  *   page it signs in as them; inside the portal it switches who you are.
+ *   On the Loans & Withdrawals tab, or with a loan or withdrawal conversation open in Ask CORE AI, it also holds the
+ *   loan assistant's demo scenario and timings, which stay out of the participant's chat.
  * - Leave Feedback: opens the feedback form.
  */
 export function DemoParticipantPicker() {
@@ -37,6 +42,12 @@ export function DemoParticipantPicker() {
   const openFeedback = useFeedbackUiStore((s) => s.setModalOpen)
   const feedbackOpen = useFeedbackUiStore((s) => s.modalOpen)
   const box = useRef<HTMLDivElement>(null)
+  const { pathname } = useLocation()
+  const chatOpen = useAIStore((s) => s.isChatOpen)
+  const taskChat = useAIStore((s) => s.isChatOpen && s.chatMode === 'task')
+  // On phones Ask CORE AI fills the screen; these tools would sit on its message box
+  const isPhone = useMediaQuery('(max-width: 639px)')
+  const loanDemo = pathname.startsWith('/loans-withdrawals') || taskChat
 
   // Closes on a click outside or Escape
   useEffect(() => {
@@ -52,7 +63,7 @@ export function DemoParticipantPicker() {
   }, [open])
 
   const demo = ENV.LOCAL_DEMO_BYPASS
-  if (feedbackOpen) return null
+  if (feedbackOpen || (isPhone && chatOpen)) return null
 
   const pick = (id: string) => {
     switchTo(id)
@@ -64,7 +75,8 @@ export function DemoParticipantPicker() {
   return (
     <div ref={box} style={{ bottom: Math.max(24, clearance + 12) }} className="fixed right-6 z-[60] flex flex-col items-end gap-2">
       {demo && open && (
-        <div role="menu" aria-label={t('demo.list_label')} className="absolute bottom-full right-0 mb-2 w-[min(100vw-3rem,18.5rem)] overflow-hidden rounded-2xl bg-surface-card p-1.5 shadow-[0_24px_48px_-20px_rgba(11,21,51,0.45)] ring-1 ring-slate-200/80 dark:ring-white/10">
+        <div className="absolute bottom-full right-0 mb-2 max-h-[calc(100dvh-8rem)] w-[min(100vw-3rem,18.5rem)] overflow-y-auto rounded-2xl bg-surface-card p-1.5 shadow-[0_24px_48px_-20px_rgba(11,21,51,0.45)] ring-1 ring-slate-200/80 dark:ring-white/10">
+        <div role="menu" aria-label={t('demo.list_label')}>
           <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-text-secondary">{t('demo.list_label')}</p>
           {PERSONAS.map((p) => {
             const on = personaById(personaId)?.id === p.id
@@ -99,6 +111,12 @@ export function DemoParticipantPicker() {
               {t('demo.own')}
             </button>
           )}
+        </div>
+        {loanDemo && (
+          <div className="mt-1 border-t border-slate-200/80 dark:border-white/10">
+            <LoanAssistantDemoControls />
+          </div>
+        )}
         </div>
       )}
       {demo && (

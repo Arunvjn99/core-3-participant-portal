@@ -1,13 +1,19 @@
 import { PLAN_CONFIG, employerMatch, type PlanConfig } from './agent/planConfig'
 import { ASSUMPTIONS } from '@/features/retirement/retirementModel'
-import { PLANS } from '@/features/portfolio/portfolioData'
+import { participantAccounts } from '@/features/portfolio/portfolioData'
 
-/** The participant's current 401(k) balance, from the same account data as Account Summary */
-export const ACCOUNT_BALANCE = Math.round(PLANS[0].balance)
+/** The participant's balance across their plans, in whole dollars: the Total Balance every page shows */
+export const accountBalance = () => Math.round(participantAccounts().balance)
 
-/** Savings to start projections from: what the participant entered, or their account balance when nothing was entered */
+/**
+ * Savings to start projections from: the participant's plan balance, so enrollment, the dashboard, readiness and the
+ * Investments page all project from the Total Balance they show. What the participant entered counts only when they
+ * have no balance yet.
+ */
 export function startingSavings(entered?: number | null): number {
-  return entered != null && entered > 0 ? entered : ACCOUNT_BALANCE
+  const balance = accountBalance()
+  if (balance > 0) return balance
+  return entered != null && entered > 0 ? entered : 0
 }
 import { RETIREMENT_INCOME_TARGET_RATIO } from '@/lib/retirementCalculations'
 

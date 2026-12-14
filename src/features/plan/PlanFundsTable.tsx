@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, Search } from 'lucide-react'
-import { ASSET_CLASSES, PLAN_FUNDS, per1000, type Returns } from './planFunds'
+import { getAppDateLocale } from '@/lib/dateLocale'
+import { ASSET_CLASSES, PLAN_FUNDS, marketAsOfLabel, per1000, type Returns } from './planFunds'
 import { downloadCsv } from './downloadCsv'
 import { SDB_FUNDS, type SdbFund } from './sdbFunds'
 
 type SortKey = 'y1' | 'ytd' | 'y5' | 'y10' | 'expense'
 
-const pct = (v: number) => `${v.toFixed(2)}%`
+const pct = (v: number | null) => (v === null ? '—' : `${v.toFixed(2)}%`)
 
-/** Plan investment lineup: search, asset-class filter, sortable returns, fees and benchmarks. Sample data. */
+/** Plan investment lineup: search, asset-class filter, sortable returns, fees and benchmarks. Returns are real, as of the market data's close. */
 export function PlanFundsTable({ showHeading = true, includeSdb = false }: { showHeading?: boolean; includeSdb?: boolean }) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
@@ -18,7 +19,7 @@ export function PlanFundsTable({ showHeading = true, includeSdb = false }: { sho
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const key = (f: (typeof PLAN_FUNDS)[number]) => (sort === 'expense' ? -f.expenseRatioPct : f.returns[sort as keyof Returns])
+    const key = (f: (typeof PLAN_FUNDS)[number]) => (sort === 'expense' ? -f.expenseRatioPct : f.returns[sort as Exclude<SortKey, 'expense'>])
     const all = includeSdb ? [...PLAN_FUNDS, ...SDB_FUNDS] : PLAN_FUNDS
     return all.filter((f) => (!assetClass || f.assetClass === assetClass) && (!q || f.name.toLowerCase().includes(q) || f.category.toLowerCase().includes(q) || f.ticker.toLowerCase().includes(q) || f.cusip.includes(q))).sort((a, b) => key(b) - key(a))
   }, [query, assetClass, sort, includeSdb])
@@ -26,7 +27,7 @@ export function PlanFundsTable({ showHeading = true, includeSdb = false }: { sho
   const exportCsv = () =>
     downloadCsv('plan-investments.csv', [
       ['Fund', 'Category', 'Asset class', 'CUSIP', 'YTD %', '1 yr %', '5 yr %', '10 yr %', 'Since inception %', 'Expense ratio %', 'Per $1,000', 'Shareholder-type fees %'],
-      ...rows.map((f) => [f.name, f.category, f.assetClass, f.cusip, f.returns.ytd, f.returns.y1, f.returns.y5, f.returns.y10, f.returns.sinceInception, f.expenseRatioPct, per1000(f.expenseRatioPct), f.shareholderFeePct]),
+      ...rows.map((f) => [f.name, f.category, f.assetClass, f.cusip, f.returns.ytd, f.returns.y1, f.returns.y5, f.returns.y10, f.returns.sinceInception ?? '', f.expenseRatioPct, per1000(f.expenseRatioPct), f.shareholderFeePct]),
     ])
 
   const field = 'h-9 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white'
@@ -91,7 +92,7 @@ export function PlanFundsTable({ showHeading = true, includeSdb = false }: { sho
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('plan.funds.sample_note')}</p>
+      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('plan.funds.sample_note', { date: marketAsOfLabel(getAppDateLocale()) })}</p>
     </div>
   )
 }

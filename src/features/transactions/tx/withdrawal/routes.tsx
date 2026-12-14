@@ -9,7 +9,7 @@ import WithdrawalReview from './WithdrawalReview'
 /** /transactions/withdrawal: Type → Amount & Taxes → Certify → Review, then the done screen */
 export const withdrawalRoutes: RouteObject = {
   path: 'transactions/withdrawal',
-  element: <TxFlowLayout flow="withdrawal" steps={WITHDRAWAL_STEPS} />,
+  element: <TxFlowLayout flow="withdrawal" steps={WITHDRAWAL_STEPS} wide />,
   children: [
     { index: true, element: <WithdrawalType /> },
     { path: 'amount', element: <WithdrawalAmount /> },

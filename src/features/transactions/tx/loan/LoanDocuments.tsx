@@ -1,11 +1,14 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download } from 'lucide-react'
-import { cn } from '@/lib/cn'
-import { BODY_TEXT, HEADING, MUTED_TEXT, RULE, TEXT_LINK } from '@/features/enrollment/enrollmentUi'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
 import { LOAN_RULES, loanPayment, usd } from '../txData'
-import { FileDrop, Panel, Segmented, StepActions, StepIntro } from '../ui'
+import { FileDrop, Panel, Segmented, StepActions, StepColumns, StepIntro } from '../ui'
 import { useTxStep } from '../txStep'
+import { LoanSummary } from './LoanSummary'
 import { useLoanDraft, type LoanDraft } from './loanDraft'
 
 /** Step 3: sign the loan agreement online or upload a signed copy; home loans also need the purchase agreement */
@@ -40,58 +43,62 @@ export default function LoanDocuments() {
     <>
       <StepIntro title={t('tx.loan.docs_title')} sub={t('tx.loan.docs_sub')} />
 
-      <Panel title={t('tx.loan.agreement_title')}>
-        <p className={cn('text-[14px] font-semibold', HEADING)}>{terms}</p>
-        <div className="mt-4">
-          <Segmented<LoanDraft['signMode']>
-            label={t('tx.loan.sign_mode')}
-            value={d.signMode}
-            onChange={(signMode) => set({ signMode })}
-            options={[
-              { value: 'esign', label: t('tx.loan.sign_esign') },
-              { value: 'upload', label: t('tx.loan.sign_upload') },
-            ]}
-          />
-        </div>
+      <StepColumns aside={<LoanSummary />}>
+        <Panel title={t('tx.loan.agreement_title')}>
+          <p className="text-[14px] font-semibold text-foreground">{terms}</p>
+          <div className="mt-4">
+            <Segmented<LoanDraft['signMode']>
+              label={t('tx.loan.sign_mode')}
+              value={d.signMode}
+              onChange={(signMode) => set({ signMode })}
+              options={[
+                { value: 'esign', label: t('tx.loan.sign_esign') },
+                { value: 'upload', label: t('tx.loan.sign_upload') },
+              ]}
+            />
+          </div>
 
-        <div className={cn('mt-5 border-t pt-5', RULE)}>
-          {d.signMode === 'esign' ? (
-            <>
-              <label htmlFor={nameId} className={cn('mb-2 block text-[13px] font-semibold', HEADING)}>
-                {t('tx.loan.sign_name')}
-              </label>
-              <input
-                id={nameId}
-                value={d.signedName}
-                onChange={(e) => set({ signedName: e.target.value })}
-                autoComplete="name"
-                className={cn(
-                  'h-12 w-full rounded-2xl bg-white px-4 font-serif text-[18px] italic outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-primary dark:bg-white/5 dark:ring-white/15',
-                  HEADING,
-                )}
-              />
-              <p className={cn('mt-1.5 text-[12px]', MUTED_TEXT)}>{t('tx.loan.sign_legal')}</p>
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={download} className={cn(TEXT_LINK, 'mb-3 text-[14px]')}>
-                <Download className="h-4 w-4" aria-hidden />
-                {t('tx.loan.download')}
-              </button>
-              <FileDrop label={t('tx.loan.upload_agreement')} fileName={d.agreementFile} onFile={(agreementFile) => set({ agreementFile })} />
-            </>
-          )}
-        </div>
-      </Panel>
+          <Separator className="my-5" />
 
-      {needsPurchase && (
-        <Panel className="mt-4" title={t('tx.loan.purchase_title')}>
-          <p className={cn('mb-4 text-[14px]', BODY_TEXT)}>{t('tx.loan.purchase_desc')}</p>
-          <FileDrop label={t('tx.loan.upload_purchase')} fileName={d.purchaseFile} onFile={(purchaseFile) => set({ purchaseFile })} />
+          <div>
+            {d.signMode === 'esign' ? (
+              <>
+                <Label htmlFor={nameId} className="mb-2 block text-[13px] font-semibold leading-snug text-foreground">
+                  {t('tx.loan.sign_name')}
+                </Label>
+                <Input
+                  id={nameId}
+                  value={d.signedName}
+                  onChange={(e) => set({ signedName: e.target.value })}
+                  autoComplete="name"
+                  aria-describedby={`${nameId}-legal`}
+                  className="h-12 rounded-xl px-4 font-serif text-[18px] italic text-foreground md:text-[18px]"
+                />
+                <p id={`${nameId}-legal`} className="mt-1.5 text-[12px] text-muted-foreground">
+                  {t('tx.loan.sign_legal')}
+                </p>
+              </>
+            ) : (
+              <>
+                <Button type="button" variant="link" onClick={download} className="mb-3 h-auto gap-1.5 p-0 text-[14px] font-semibold dark:text-blue-300">
+                  <Download aria-hidden />
+                  {t('tx.loan.download')}
+                </Button>
+                <FileDrop label={t('tx.loan.upload_agreement')} fileName={d.agreementFile} onFile={(agreementFile) => set({ agreementFile })} />
+              </>
+            )}
+          </div>
         </Panel>
-      )}
 
-      <StepActions disabled={!!hint} hint={hint} onNext={next} />
+        {needsPurchase && (
+          <Panel title={t('tx.loan.purchase_title')}>
+            <p className="mb-4 text-[14px] text-muted-foreground">{t('tx.loan.purchase_desc')}</p>
+            <FileDrop label={t('tx.loan.upload_purchase')} fileName={d.purchaseFile} onFile={(purchaseFile) => set({ purchaseFile })} />
+          </Panel>
+        )}
+
+        <StepActions disabled={!!hint} hint={hint} onNext={next} />
+      </StepColumns>
     </>
   )
 }

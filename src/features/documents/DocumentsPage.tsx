@@ -6,7 +6,7 @@ import { AnimatedPage } from '@/design-system/motion/AnimatedPage'
 import { cn } from '@/lib/cn'
 import { getAppDateLocale } from '@/lib/dateLocale'
 import { useNow } from '@/lib/useNow'
-import { DOC_CATEGORIES, DOC_PLANS, DOC_TYPES, type DocCategory, type DocType } from './buildDocuments'
+import { DOC_CATEGORIES, DOC_TYPES, docPlans, type DocCategory, type DocType } from './buildDocuments'
 import { GenerateStatementDialog } from './GenerateStatementDialog'
 import { buildPdf, downloadBlob } from './pdf'
 import { useDocumentState } from './documentState'
@@ -158,7 +158,7 @@ export default function DocumentsPage() {
                 <span className={LABEL}>{t('documents.filters.plan')}</span>
                 <select value={draft.planId} onChange={(e) => setDraft({ ...draft, planId: e.target.value })} className={field}>
                   <option value="">{t('documents.filters.all')}</option>
-                  {DOC_PLANS.map((p) => (
+                  {docPlans().map((p) => (
                     <option key={p.id} value={p.id}>{p.name} ({p.planId})</option>
                   ))}
                 </select>

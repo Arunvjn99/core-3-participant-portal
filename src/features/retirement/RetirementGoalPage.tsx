@@ -143,11 +143,14 @@ export default function RetirementGoalPage() {
       autoIncrease: auto,
     })
     mergeDraft('personalization', { retirementAge })
-    const nextDeferral = { unit: 'percent' as const, preTax, roth, usePlanRate: false }
-    const nextAuto = { ...elections.autoIncrease, enabled: auto }
-    const changedDef = elections.deferral.unit !== 'percent' || elections.deferral.preTax !== preTax || elections.deferral.roth !== roth
-    const changedAuto = elections.autoIncrease.enabled !== auto
-    if (changedDef || changedAuto) elections.saveDeferral(nextDeferral, nextAuto, { deferral: changedDef, auto: changedAuto })
+    // After-tax isn't edited here but is kept, and the record is read fresh: once enrolled, updateData has already
+    // written it, so an unchanged plan isn't saved (or logged) twice
+    const cur = useElectionsStore.getState()
+    const nextDeferral = { unit: 'percent' as const, preTax, roth, afterTax, usePlanRate: false }
+    const nextAuto = { ...cur.autoIncrease, enabled: auto }
+    const changedDef = cur.deferral.unit !== 'percent' || cur.deferral.preTax !== preTax || cur.deferral.roth !== roth || (cur.deferral.afterTax ?? 0) !== afterTax
+    const changedAuto = cur.autoIncrease.enabled !== auto
+    if (changedDef || changedAuto) cur.saveDeferral(nextDeferral, nextAuto, { deferral: changedDef, auto: changedAuto })
     setSaved(true)
   }
 

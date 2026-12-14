@@ -8,6 +8,7 @@
 @import './design-system/theme/light.css';
 @import './design-system/theme/dark.css';
 @import './design-system/theme/brand.css';
+@import './design-system/theme/ui.css';
 
 @tailwind base;
 @tailwind components;
@@ -296,8 +297,9 @@ input[type='range'].range-slider-hit::-moz-range-thumb {
 .dark table tbody td,       html[data-theme="dark"] table tbody td       { color: #f1f5f9 !important; border-bottom-color: rgba(255,255,255,0.06) !important; }
 
 /* ── Form inputs (style prop on native inputs) ── */
-.dark input, .dark select, .dark textarea,
-html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea {
+/* shadcn/ui inputs (data-slot) take their dark colours from the --ui-* theme tokens instead */
+.dark input:not([data-slot]), .dark select, .dark textarea,
+html[data-theme="dark"] input:not([data-slot]), html[data-theme="dark"] select, html[data-theme="dark"] textarea {
   background-color: #1f2937 !important;
   color: #f1f5f9 !important;
   border-color: rgba(255,255,255,0.10) !important;
@@ -455,6 +457,76 @@ html[data-theme="dark"] [style*="linear-gradient"][style*="#DBEAFE"] {
 @keyframes header-theme-swap {
   from { transform: rotate(-90deg) scale(0.4); opacity: 0; }
   to { transform: rotate(0) scale(1); opacity: 1; }
+}
+
+/* ─── Transaction Center and Loans banners: the coin on the stack ────────────── */
+/* When the page opens the picture eases in, then the coin drops onto the stack and comes to rest with a soft rebound.
+   After that it floats: a slow rise and fall with a slight tilt, a shine across its face near the top of each rise and
+   sparkles around it, one after another. Every move ends where the next begins, with no jump, and only transform and
+   opacity change, so it all runs on the graphics card. Lengths are percentages of each layer (PlanStrip.tsx), so the
+   motion scales with the picture. Reduced motion shows the picture at rest. */
+@keyframes tx-art-in {
+  from { opacity: 0; transform: scale(1.03); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes tx-coin-settle {
+  0% { opacity: 0; transform: translateY(-34%); animation-timing-function: cubic-bezier(0.33, 0, 0.15, 1); }
+  60% { opacity: 1; transform: translateY(2.5%); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes tx-coin-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  50% { transform: translateY(-7%) rotate(-1.5deg); animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+}
+@keyframes tx-coin-glint {
+  0%, 38% { transform: translateX(-120%); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  66%, 100% { transform: translateX(120%); }
+}
+@keyframes tx-sparkle-1 {
+  0%, 10% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  25% { opacity: 1; transform: scale(1) rotate(45deg); }
+  40%, 100% { opacity: 0; transform: scale(0.3) rotate(90deg); }
+}
+@keyframes tx-sparkle-2 {
+  0%, 37% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  52% { opacity: 1; transform: scale(1) rotate(45deg); }
+  67%, 100% { opacity: 0; transform: scale(0.3) rotate(90deg); }
+}
+@keyframes tx-sparkle-3 {
+  0%, 63% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  78% { opacity: 1; transform: scale(1) rotate(45deg); }
+  93%, 100% { opacity: 0; transform: scale(0.3) rotate(90deg); }
+}
+.tx-art-in {
+  transform-origin: 80% 55%;
+  animation: tx-art-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.tx-coin-settle {
+  animation: tx-coin-settle 1.1s 0.3s both;
+}
+.tx-coin-bob,
+.tx-coin-glint,
+.tx-sparkle {
+  animation-duration: 4.2s;
+  animation-delay: 1.4s;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+}
+.tx-coin-bob { animation-name: tx-coin-bob; }
+.tx-coin-glint { animation-name: tx-coin-glint; transform: translateX(-120%); }
+.tx-sparkle { opacity: 0; }
+.tx-sparkle-1 { animation-name: tx-sparkle-1; }
+.tx-sparkle-2 { animation-name: tx-sparkle-2; }
+.tx-sparkle-3 { animation-name: tx-sparkle-3; }
+@media (prefers-reduced-motion: reduce) {
+  .tx-art-in,
+  .tx-coin-settle,
+  .tx-coin-bob,
+  .tx-coin-glint,
+  .tx-sparkle {
+    animation: none;
+  }
 }
 
 /* One-click "Print or save as PDF": only the summary prints, in dark ink on white, whatever the theme */

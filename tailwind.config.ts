@@ -14,7 +14,19 @@ const config: Config = {
           hover: 'var(--color-primary-hover)',
           active: 'var(--color-primary-active)',
           subtle: 'var(--color-primary-subtle)',
+          foreground: 'hsl(var(--ui-primary-foreground) / <alpha-value>)',
         },
+        // shadcn/ui colour names (src/components/ui), from the --ui-* tokens in design-system/theme/ui.css
+        background: 'hsl(var(--ui-background) / <alpha-value>)',
+        foreground: 'hsl(var(--ui-foreground) / <alpha-value>)',
+        card: { DEFAULT: 'hsl(var(--ui-card) / <alpha-value>)', foreground: 'hsl(var(--ui-card-foreground) / <alpha-value>)' },
+        popover: { DEFAULT: 'hsl(var(--ui-popover) / <alpha-value>)', foreground: 'hsl(var(--ui-popover-foreground) / <alpha-value>)' },
+        secondary: { DEFAULT: 'hsl(var(--ui-secondary) / <alpha-value>)', foreground: 'hsl(var(--ui-secondary-foreground) / <alpha-value>)' },
+        muted: { DEFAULT: 'hsl(var(--ui-muted) / <alpha-value>)', foreground: 'hsl(var(--ui-muted-foreground) / <alpha-value>)' },
+        accent: { DEFAULT: 'hsl(var(--ui-accent) / <alpha-value>)', foreground: 'hsl(var(--ui-accent-foreground) / <alpha-value>)' },
+        destructive: { DEFAULT: 'hsl(var(--ui-destructive) / <alpha-value>)', foreground: 'hsl(var(--ui-destructive-foreground) / <alpha-value>)' },
+        input: 'hsl(var(--ui-input) / <alpha-value>)',
+        ring: 'hsl(var(--ui-ring) / <alpha-value>)',
         surface: {
           page: 'var(--surface-page)',
           card: 'var(--surface-card)',
@@ -31,6 +43,7 @@ const config: Config = {
           link: 'var(--text-link)',
         },
         border: {
+          DEFAULT: 'hsl(var(--ui-border) / <alpha-value>)',
           default: 'var(--border-default)',
           focus: 'var(--border-focus)',
           strong: 'var(--border-strong)',

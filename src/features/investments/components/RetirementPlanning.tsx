@@ -4,98 +4,25 @@ import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, ReferenceLine } fro
 import { Target, TrendingUp } from 'lucide-react'
 import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
 import { SECTION_SUB, smallChip } from '../invStyles'
+import { getAppDateLocale } from '@/lib/dateLocale'
+import { readinessBandOf } from '@/features/retirement/readinessBands'
+import { useRetirementProjection, type ProjectionChange } from '@/features/retirement/useRetirementProjection'
 
-const goalValue = 1300
-
-const scenarios: Record<
-  string,
-  {
-    data: { age: number; projected: number }[]
-    projected: string
-    monthlyIncome: string
-    color: string
-    score: number
-  }
-> = {
-  Base: {
-    projected: '$1,420,000',
-    monthlyIncome: '$4,820',
-    color: 'var(--chart-blue)', // #3b82f6
-    score: 74,
-    data: [
-      { age: 35, projected: 287 },
-      { age: 40, projected: 420 },
-      { age: 45, projected: 580 },
-      { age: 50, projected: 780 },
-      { age: 55, projected: 1020 },
-      { age: 60, projected: 1220 },
-      { age: 65, projected: 1420 },
-    ],
-  },
-  'Market -10%': {
-    projected: '$1,120,000',
-    monthlyIncome: '$3,800',
-    color: 'var(--chart-red)', // #ef4444
-    score: 58,
-    data: [
-      { age: 35, projected: 287 },
-      { age: 40, projected: 370 },
-      { age: 45, projected: 470 },
-      { age: 50, projected: 610 },
-      { age: 55, projected: 790 },
-      { age: 60, projected: 950 },
-      { age: 65, projected: 1120 },
-    ],
-  },
-  'Market +10%': {
-    projected: '$1,780,000',
-    monthlyIncome: '$6,040',
-    color: 'var(--chart-green)', // #10b981
-    score: 92,
-    data: [
-      { age: 35, projected: 287 },
-      { age: 40, projected: 480 },
-      { age: 45, projected: 710 },
-      { age: 50, projected: 990 },
-      { age: 55, projected: 1300 },
-      { age: 60, projected: 1540 },
-      { age: 65, projected: 1780 },
-    ],
-  },
-  '+2% Contribution': {
-    projected: '$1,610,000',
-    monthlyIncome: '$5,460',
-    color: 'var(--brand-purple-light)',
-    score: 84,
-    data: [
-      { age: 35, projected: 287 },
-      { age: 40, projected: 460 },
-      { age: 45, projected: 660 },
-      { age: 50, projected: 900 },
-      { age: 55, projected: 1180 },
-      { age: 60, projected: 1400 },
-      { age: 65, projected: 1610 },
-    ],
-  },
+type ScenarioKey = 'base' | 'down' | 'up' | 'contrib'
+const TABS: ScenarioKey[] = ['base', 'down', 'up', 'contrib']
+const COLORS: Record<ScenarioKey, string> = {
+  base: 'var(--chart-blue)',
+  down: 'var(--chart-red)',
+  up: 'var(--chart-green)',
+  contrib: 'var(--brand-purple-light)',
+}
+const TAB_KEY: Record<ScenarioKey, string> = {
+  base: 'investments.retirement_scenario_base',
+  down: 'investments.retirement_scenario_down',
+  up: 'investments.retirement_scenario_up',
+  contrib: 'investments.retirement_scenario_contrib',
 }
 
-const tabs = Object.keys(scenarios)
-
-function scenarioTabLabel(tab: string, t: (k: string) => string) {
-  if (tab === 'Base') return t('investments.retirement_scenario_base')
-  if (tab === 'Market -10%') return t('investments.retirement_scenario_down')
-  if (tab === 'Market +10%') return t('investments.retirement_scenario_up')
-  if (tab === '+2% Contribution') return t('investments.retirement_scenario_contrib')
-  return tab
-}
-
-function scenarioDescriptionKey(tab: string) {
-  if (tab === 'Base') return 'investments.retirement_desc_base'
-  if (tab === 'Market -10%') return 'investments.retirement_desc_down'
-  if (tab === 'Market +10%') return 'investments.retirement_desc_up'
-  if (tab === '+2% Contribution') return 'investments.retirement_desc_contrib'
-  return 'investments.retirement_desc_base'
-}
 
 function ReadinessRing({ score, color }: { score: number; color: string }) {
   const circumference = 2 * Math.PI * 40
@@ -129,30 +56,58 @@ function ReadinessRing({ score, color }: { score: number; color: string }) {
   )
 }
 
+/**
+ * What the participant's plan means for retirement, from the same projection as the dashboard's readiness card
+ * (useRetirementProjection): today's Total Balance, what they save, their mix and auto-increase. The base case is
+ * the dashboard's score and balance; the other tabs change one thing: the market falls or rises 10% today, or they
+ * save 2% more.
+ */
 function RetirementPlanning() {
   const { t } = useTranslation()
-  const [active, setActive] = useState('Base')
-  const scenario = scenarios[active]
-  const meetsGoal = parseInt(scenario.projected.replace(/\D/g, ''), 10) >= goalValue * 1000
-
-  const getScoreLabel = (s: number) => {
-    if (s >= 80) return { text: t('investments.retirement_score_on_track'), bg: 'bg-emerald-50 dark:bg-emerald-500/15', color: 'text-emerald-700 dark:text-emerald-200' }
-    if (s >= 60) return { text: t('investments.retirement_score_attention'), bg: 'bg-amber-50 dark:bg-amber-500/15', color: 'text-amber-800 dark:text-amber-200' }
-    return { text: t('investments.retirement_score_off'), bg: 'bg-red-50 dark:bg-red-500/15', color: 'text-red-700 dark:text-red-200' }
+  const locale = getAppDateLocale()
+  const [active, setActive] = useState<ScenarioKey>('base')
+  const p = useRetirementProjection()
+  const rate = p.data.contributionPercent
+  const retireAge = p.personalization.retirementAge
+  const changes: Record<ScenarioKey, ProjectionChange> = {
+    base: {},
+    down: { startingBalance: p.base.startingBalance * 0.9 },
+    up: { startingBalance: p.base.startingBalance * 1.1 },
+    contrib: { ratePercent: rate + 2 },
   }
+  const result = p.outcome(changes[active])
+  const color = COLORS[active]
+  const data = p.path(changes[active]).map((pt) => ({ age: pt.age, projected: Math.round(pt.balance / 1000) }))
+  const meetsGoal = result.income.total >= result.income.goal
+  const money = (v: number) => `$${Math.round(v).toLocaleString(locale)}`
+  // Millions with two decimals, as enrollment shows the projected balance
+  const compact = (v: number) => (v >= 1_000_000 ? `$${(v / 1_000_000).toFixed(2)}M` : `$${Math.round(v / 1_000).toLocaleString(locale)}K`)
 
-  const scoreLabel = getScoreLabel(scenario.score)
+  // The same bands as the dashboard: above 70 on track, 50 to 70 needs attention, under 50 off track
+  const band = readinessBandOf(result.score)
+  const scoreLabel =
+    band === 'good'
+      ? { text: t('investments.retirement_score_on_track'), bg: 'bg-emerald-50 dark:bg-emerald-500/15', color: 'text-emerald-700 dark:text-emerald-200' }
+      : band === 'fair'
+        ? { text: t('investments.retirement_score_attention'), bg: 'bg-amber-50 dark:bg-amber-500/15', color: 'text-amber-800 dark:text-amber-200' }
+        : { text: t('investments.retirement_score_off'), bg: 'bg-red-50 dark:bg-red-500/15', color: 'text-red-700 dark:text-red-200' }
+  const desc =
+    active === 'base'
+      ? t('investments.retirement_desc_base', { rate })
+      : active === 'contrib'
+        ? t('investments.retirement_desc_contrib', { from: rate, to: rate + 2 })
+        : t(`investments.retirement_desc_${active}`)
 
   return (
     <CenterCard className="h-full">
       <div>
         <CenterCardHeader Icon={Target} title={t('investments.retirement_title')} />
-        <p className={SECTION_SUB}>{t('investments.retirement_subtitle_long')}</p>
+        <p className={SECTION_SUB}>{t('investments.retirement_subtitle_long', { age: retireAge })}</p>
 
         {/* Three figures side by side with hairlines between, no boxes inside the card */}
         <div className="mb-5 grid grid-cols-1 divide-y divide-slate-900/[0.08] border-y border-slate-900/[0.08] sm:grid-cols-[1.25fr_1fr_1fr] sm:divide-x sm:divide-y-0 dark:divide-white/10 dark:border-white/10">
           <div className="flex items-center gap-3.5 py-4 sm:pr-5">
-            <ReadinessRing score={scenario.score} color={scenario.color} />
+            <ReadinessRing score={result.score} color={color} />
             <div className="min-w-0">
               <p className="mb-1 text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400" style={{ fontWeight: 500 }}>
                 {t('investments.retirement_readiness')}
@@ -169,10 +124,10 @@ function RetirementPlanning() {
 
           <div className="py-4 sm:px-5">
             <p className="mb-1 text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400" style={{ fontWeight: 500 }}>
-              {t('investments.retirement_projected')}
+              {t('investments.retirement_projected', { age: retireAge })}
             </p>
             <p className="text-2xl tracking-tight text-gray-900 dark:text-white" style={{ fontWeight: 600 }}>
-              {scenario.projected}
+              {compact(result.balance)}
             </p>
             <span
               className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] ${
@@ -190,7 +145,7 @@ function RetirementPlanning() {
             </p>
             <div className="flex items-baseline gap-1">
               <p className="text-2xl tracking-tight text-gray-900 dark:text-white" style={{ fontWeight: 600 }}>
-                {scenario.monthlyIncome}
+                {money(result.income.total / 12)}
               </p>
               <span className="text-xs text-gray-400 dark:text-gray-500">{t('investments.retirement_per_mo')}</span>
             </div>
@@ -199,20 +154,20 @@ function RetirementPlanning() {
         </div>
 
         <div role="radiogroup" aria-label={t('investments.retirement_title')} className="mb-5 flex flex-wrap gap-1.5">
-          {tabs.map((tab) => (
+          {TABS.map((tab) => (
             <button key={tab} type="button" role="radio" aria-checked={active === tab} onClick={() => setActive(tab)} className={smallChip(active === tab)}>
-              {scenarioTabLabel(tab, t)}
+              {t(TAB_KEY[tab])}
             </button>
           ))}
         </div>
 
         <div style={{ width: '100%', height: 220, minHeight: 220, minWidth: 0 }}>
           <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 600, height: 220 }}>
-            <AreaChart data={scenario.data} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+            <AreaChart data={data} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
               <defs>
                 <linearGradient id={`retireGrad-${active}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={scenario.color} stopOpacity={0.12} />
-                  <stop offset="100%" stopColor={scenario.color} stopOpacity={0} />
+                  <stop offset="0%" stopColor={color} stopOpacity={0.12} />
+                  <stop offset="100%" stopColor={color} stopOpacity={0} />
                 </linearGradient>
               </defs>
               <XAxis
@@ -229,11 +184,11 @@ function RetirementPlanning() {
                 tickFormatter={(v) => `$${v}k`}
               />
               <ReferenceLine
-                y={goalValue}
+                y={Math.round(p.goalBalance / 1000)}
                 stroke="#d1d5db" // --chart-grid light variant (Recharts requires literal)
                 strokeDasharray="6 4"
                 label={{
-                  value: t('investments.retirement_chart_goal'),
+                  value: t('investments.retirement_chart_goal', { amount: compact(p.goalBalance) }),
                   position: 'insideTopRight',
                   fill: '#9ca3af', // --text-muted (Recharts requires literal)
                   fontSize: 10,
@@ -243,7 +198,7 @@ function RetirementPlanning() {
                 key="area-projected"
                 type="monotone"
                 dataKey="projected"
-                stroke={scenario.color}
+                stroke={color}
                 strokeWidth={2.5}
                 fill={`url(#retireGrad-${active})`}
                 dot={false}
@@ -255,14 +210,14 @@ function RetirementPlanning() {
 
         <div className="mt-3 flex items-center gap-5 border-t border-gray-100 pt-3 dark:border-gray-700">
           <div className="flex items-center gap-2">
-            <div className="h-0.5 w-4 rounded-full" style={{ backgroundColor: scenario.color }} />
+            <div className="h-0.5 w-4 rounded-full" style={{ backgroundColor: color }} />
             <span className="text-[11px] text-gray-500 dark:text-gray-400">{t('investments.retirement_legend_projected')}</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-4 border-t border-dashed border-gray-300 dark:border-gray-600" />
             <span className="text-[11px] text-gray-500 dark:text-gray-400">{t('investments.retirement_legend_goal')}</span>
           </div>
-          <p className="ml-auto hidden text-[11px] text-gray-400 dark:text-gray-500 sm:block">{t(scenarioDescriptionKey(active))}</p>
+          <p className="ml-auto hidden text-[11px] text-gray-400 dark:text-gray-500 sm:block">{desc}</p>
         </div>
       </div>
     </CenterCard>

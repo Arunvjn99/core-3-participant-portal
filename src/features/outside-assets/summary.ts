@@ -1,9 +1,6 @@
 import type { TFunction } from 'i18next'
-import { PLANS } from '@/features/portfolio/portfolioData'
+import { participantAccounts } from '@/features/portfolio/portfolioData'
 import { isLiability, type AccountType, type LinkedAccount } from './linkService'
-
-/** This plan's account: the same record the dashboard's Total balance reads, so both pages agree. */
-export const PLAN_ACCOUNT = PLANS[0]
 
 export type AccountGroup = 'retirement' | 'assets' | 'debts'
 export const ACCOUNT_GROUPS: AccountGroup[] = ['retirement', 'assets', 'debts']
@@ -32,7 +29,8 @@ export interface OutsideAssetsSummary {
   slices: Record<AssetSlice, number>
 }
 
-export function summarize(accounts: LinkedAccount[], planBalance = PLAN_ACCOUNT.balance): OutsideAssetsSummary {
+/** `planBalance` defaults to the Total Balance the dashboard shows, every plan the participant holds here */
+export function summarize(accounts: LinkedAccount[], planBalance = participantAccounts().balance): OutsideAssetsSummary {
   const slices: Record<AssetSlice, number> = { plan: planBalance, retirement: 0, cash: 0, property: 0 }
   let totalDebts = 0
   for (const a of accounts) {

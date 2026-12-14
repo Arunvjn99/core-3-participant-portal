@@ -1,0 +1,49 @@
+/*
+ * Theme tokens for the shadcn/ui components in src/components/ui (https://ui.shadcn.com/docs/theming), set to the
+ * portal's own light and dark palette so those components switch with the portal's theme.
+ * Written as HSL channels so Tailwind can add opacity (bg-muted/50). Named --ui-* so they leave the portal's own
+ * variables alone; tailwind.config.ts maps them to shadcn's colour names (background, card, muted, accent, …).
+ */
+:root,
+[data-theme='light'] {
+  --ui-background: 0 0% 100%;
+  --ui-foreground: 222.2 47.4% 11.2%; /* slate-900 */
+  --ui-card: 0 0% 100%;
+  --ui-card-foreground: 222.2 47.4% 11.2%;
+  --ui-popover: 0 0% 100%;
+  --ui-popover-foreground: 222.2 47.4% 11.2%;
+  --ui-primary-foreground: 0 0% 100%;
+  --ui-secondary: 210 40% 96.1%; /* slate-100 */
+  --ui-secondary-foreground: 222.2 47.4% 11.2%;
+  --ui-muted: 210 40% 96.1%;
+  --ui-muted-foreground: 215.4 16.3% 46.9%; /* slate-500 */
+  --ui-accent: 214.3 100% 96.9%; /* blue-50: the soft blue tint for selected and hovered items */
+  --ui-accent-foreground: 226 71% 40%; /* blue-800 */
+  --ui-destructive: 0 72.2% 50.6%;
+  --ui-destructive-foreground: 0 0% 100%;
+  --ui-border: 214.3 31.8% 91.4%; /* slate-200 */
+  --ui-input: 212.7 26.8% 83.9%; /* slate-300 */
+  --ui-ring: 221.2 83.2% 53.3%; /* blue-600 */
+}
+
+.dark,
+[data-theme='dark'] {
+  --ui-background: 240 20% 4.9%; /* --surface-page #0a0a0f */
+  --ui-foreground: 210 40% 96.1%;
+  --ui-card: 240 17.1% 8%; /* --surface-card #111118 */
+  --ui-card-foreground: 210 40% 96.1%;
+  --ui-popover: 240 16.1% 12.2%;
+  --ui-popover-foreground: 210 40% 96.1%;
+  --ui-primary-foreground: 0 0% 100%;
+  --ui-secondary: 240 16.1% 12.2%; /* --surface-elevated #1a1a24 */
+  --ui-secondary-foreground: 210 40% 96.1%;
+  --ui-muted: 240 16.1% 12.2%;
+  --ui-muted-foreground: 215 20.2% 65.1%; /* slate-400 */
+  --ui-accent: 221 45% 17%;
+  --ui-accent-foreground: 213.3 96.9% 87.3%; /* blue-200 */
+  --ui-destructive: 0 84.2% 60.2%;
+  --ui-destructive-foreground: 0 0% 100%;
+  --ui-border: 240 7% 17%;
+  --ui-input: 240 6% 24%;
+  --ui-ring: 217.2 91.2% 59.8%; /* blue-500 */
+}

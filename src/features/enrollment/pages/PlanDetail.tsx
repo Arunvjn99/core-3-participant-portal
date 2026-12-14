@@ -8,41 +8,14 @@ import { getAppDateLocale } from '@/lib/dateLocale'
 import { PlanElections } from '@/features/plan/PlanElections'
 import { OptOutDialog } from '@/features/plan/OptOutDialog'
 import { useElectionsStore } from '@/features/plan/electionsStore'
-
-/** Numeric / structural demo data for roth-401k; all copy from `enrollment.plan_detail` + `roth`. */
-const ROTH_PLAN_CORE = {
-  planId: 'PLAN-ROTH-401K-001',
-  totalBalance: 125000,
-  vestedBalance: 125000,
-  healthScore: 84,
-  contribution: '10%',
-  contributions: [
-    { value: '10%', total: false },
-    { value: '10%', total: true },
-  ],
-  investments: [
-    {
-      funds: [
-        { pct: '60%' },
-        { pct: '25%' },
-        { pct: '15%' },
-      ],
-    },
-  ],
-  autoFeatures: [
-    { valueKey: 'auto1' as const },
-    { valueKey: 'auto2' as const },
-    { valueKey: 'auto3' as const },
-    { valueKey: 'auto4' as const },
-    { valueKey: 'auto5' as const },
-  ],
-  beneficiaries: [{ pct: '100%' }],
-  activity: [
-    { dateKey: 'act1_date' as const, titleKey: 'act1_title' as const, descKey: 'act1_desc' as const },
-    { dateKey: 'act2_date' as const, titleKey: 'act2_title' as const, descKey: 'act2_desc' as const },
-    { dateKey: 'act3_date' as const, titleKey: 'act3_title' as const, descKey: 'act3_desc' as const },
-  ],
-} as const
+import { PERIODS, deferralPercents } from '@/features/plan/electionsData'
+import { useEnrollmentDraftStore } from '@/core/store/enrollmentDraftStore'
+import { useRetirementProjection } from '@/features/retirement/useRetirementProjection'
+import { useProfileStore } from '@/features/profile/profileStore'
+import { usePlanAccount } from '@/features/portfolio/usePlanAccount'
+import { monthChange, signedPct } from '@/features/portfolio/portfolioData'
+import { PLAN_CONFIG } from '@/features/enrollment/agent/planConfig'
+import { readinessBandOf } from '@/features/retirement/readinessBands'
 
 /** The pre-enrollment dashboard's pieces: card surface, pills and one focus ring for every control */
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900'
@@ -89,15 +62,22 @@ export default function PlanDetail() {
   const [optOutOpen, setOptOutOpen] = useState(false)
   const deferral = useElectionsStore((st) => st.deferral)
   const optedOut = useElectionsStore((st) => st.optedOut)
+  const investment = useElectionsStore((st) => st.investment)
+  // What they save, as percent of pay with after-tax included: the same rate the dashboard shows
+  const salary = useEnrollmentDraftStore((st) => st.draftData.savings?.salary ?? st.draftData.personalization?.salary) ?? 85_000
+  const periods = PERIODS[useProfileStore((st) => st.employment.payrollFrequency)] ?? 12
+  const saving = deferralPercents(deferral, salary, periods)
+  // The dashboard's readiness score, from the same projection
+  const healthScore = useRetirementProjection().current.score
+  const allBeneficiaries = useProfileStore((st) => st.beneficiaries)
+  const beneficiaries = allBeneficiaries.filter((b) => b.type === 'primary')
 
-  const tr = (k: string) => t(`enrollment.plan_detail.roth.${k}`)
+  const employer = useProfileStore((st) => st.employment.employer)
+  const tr = (k: string) => t(`enrollment.plan_detail.roth.${k}`, { employer })
 
-  const fmt = (n: number) =>
-    new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-    }).format(n)
+  // Whole dollars, written the way the dashboard writes its Total Balance
+  const fmt = (n: number) => `$${Math.round(n).toLocaleString(locale)}`
+  const account = usePlanAccount()
 
   const backLink = (
     <button
@@ -120,35 +100,49 @@ export default function PlanDetail() {
     )
   }
 
-  const plan = ROTH_PLAN_CORE
-  const planName = t('enrollment.manage_page.plans.roth-401k.name')
+  // The plan ID, balance and vested amount come from the account the dashboard shows (usePlanAccount)
+  const plan = { planId: account.planId, totalBalance: account.balance, vestedBalance: account.vested }
+  const vestedPct = account.balance > 0 ? Math.floor((account.vested / account.balance) * 100) : 100
+  // How the matched savings (pre-tax and Roth) sit against the match cap; after-tax isn't matched
+  const matched = saving.matchable
+  const cap = PLAN_CONFIG.match.capPercent
+  const contribNote =
+    optedOut
+      ? undefined
+      : matched >= cap
+        ? tr('contrib_full')
+        : t('enrollment.plan_detail.roth.contrib_below', { gap: Math.round((cap - matched) * 100) / 100 })
+  const planName = t('enrollment.manage_page.plans.roth-401k.name', { employer })
   const planType = t('enrollment.manage_page.plans.roth-401k.type')
 
   // Dark enough shades to read as text on white, and the bar in the same family
   const health =
-    plan.healthScore >= 80
+    readinessBandOf(healthScore) === 'good'
       ? { text: 'text-emerald-800 dark:text-emerald-300', bar: 'bg-emerald-600 dark:bg-emerald-400' }
-      : plan.healthScore >= 60
+      : readinessBandOf(healthScore) === 'fair'
         ? { text: 'text-amber-800 dark:text-amber-300', bar: 'bg-amber-500' }
         : { text: 'text-red-700 dark:text-red-300', bar: 'bg-red-500' }
+
+  // How the plan's funds moved over the past month: the same 1M figure as the Investments page
+  const pastMonth = monthChange(investment, account)
 
   const stats = [
     {
       label: t('enrollment.plan_detail.total_balance'),
       value: fmt(plan.totalBalance),
-      sub: tr('balance_change'),
-      subClass: 'font-semibold text-emerald-800 dark:text-emerald-300',
+      sub: t('enrollment.plan_detail.roth.balance_change', { pct: signedPct(pastMonth) }),
+      subClass: cn('font-semibold', pastMonth >= 0 ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'),
     },
     {
       label: t('enrollment.plan_detail.vested'),
       value: fmt(plan.vestedBalance),
-      sub: tr('vested_pct'),
+      sub: t('enrollment.plan_detail.roth.vested_pct', { pct: vestedPct }),
       subClass: 'text-slate-600 dark:text-slate-300',
     },
     {
       label: t('enrollment.plan_detail.stat_my_contribution'),
-      value: optedOut ? '0%' : deferral.unit === 'percent' ? `${Math.round((deferral.preTax + deferral.roth) * 100) / 100}%` : `$${deferral.preTax + deferral.roth}`,
-      sub: tr('contrib_note'),
+      value: optedOut ? '0%' : `${Math.round(saving.total * 100) / 100}%`,
+      sub: contribNote,
       subClass: 'text-slate-600 dark:text-slate-300',
     },
   ]
@@ -200,17 +194,17 @@ export default function PlanDetail() {
         ))}
         <div className="min-w-0 border-l border-t border-slate-200/80 p-4 sm:p-5 lg:border-t-0 dark:border-white/10">
           <dt className="text-[12px] font-medium text-slate-600 dark:text-slate-300">{t('enrollment.plan_detail.stat_health_score')}</dt>
-          <dd className={cn('mt-1 text-[20px] font-bold leading-tight tabular-nums sm:text-[22px]', health.text)}>{`${plan.healthScore}/100`}</dd>
+          <dd className={cn('mt-1 text-[20px] font-bold leading-tight tabular-nums sm:text-[22px]', health.text)}>{`${healthScore}/100`}</dd>
           <dd className="mt-2">
             <span
               className="block h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10"
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={plan.healthScore}
+              aria-valuenow={healthScore}
               aria-label={t('enrollment.plan_detail.stat_health_score')}
             >
-              <span className={cn('block h-full rounded-full', health.bar)} style={{ width: `${plan.healthScore}%` }} />
+              <span className={cn('block h-full rounded-full', health.bar)} style={{ width: `${healthScore}%` }} />
             </span>
           </dd>
         </div>
@@ -224,12 +218,13 @@ export default function PlanDetail() {
             {t('enrollment.plan_detail.beneficiaries_primary')}
           </p>
           <ul className="divide-y divide-slate-200/80 dark:divide-white/10">
-            {plan.beneficiaries.map((_, i) => (
-              <li key={i} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3">
-                <p className="text-[15px] font-semibold text-text-primary">{tr('bene_name')}</p>
+            {/* The primary beneficiaries on the participant's profile */}
+            {beneficiaries.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3">
+                <p className="text-[15px] font-semibold text-text-primary">{b.name}</p>
                 <div className="flex items-center gap-6 text-[14px] text-slate-600 dark:text-slate-300">
-                  <span>{tr('bene_relation')}</span>
-                  <span className="font-semibold tabular-nums text-text-primary">{tr('bene_pct')}</span>
+                  <span>{t(`profile.d.rel_${b.relationship}`)}</span>
+                  <span className="font-semibold tabular-nums text-text-primary">{`${b.share}%`}</span>
                 </div>
               </li>
             ))}

@@ -1,3 +1,4 @@
+import { useElectionsStore } from '@/features/plan/electionsStore'
 /* eslint-disable react-refresh/only-export-components -- route module: lazy page chunks + router factory */
 import { lazy, Suspense, useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -109,6 +110,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
           /* ignore */
         }
         useEnrollmentDraftStore.getState().resetEnrollment()
+        useElectionsStore.getState().reset()
       }
     })
     return () => subscription.unsubscribe()

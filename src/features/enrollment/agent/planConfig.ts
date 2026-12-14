@@ -37,7 +37,8 @@ export type DisclosureId = 'plan_terms' | 'fees' | 'investment_risk' | 'default_
 
 export const PLAN_CONFIG: PlanConfig = {
   isSample: true,
-  plan: { id: 'trad-401k', planId: 'PLAN-TRAD-401K-001', nameKey: 'enrollment.manage_page.plans.trad-401k.name' },
+  // The same plan My Plan, Manage Plan and Account Summary show; nameKey is its type, under the plan's name
+  plan: { id: 'trad-401k', planId: '124542', nameKey: 'plan2.main_type' },
   eligibility: { minAge: 21 },
   match: { ratePercent: 100, capPercent: 6, trueUp: true },
   contribution: { min: 1, max: 25 },

@@ -11,7 +11,6 @@ import { useAIStore } from '@/core/store/aiStore'
 import { useAuth } from '@/core/hooks/useAuth'
 import { useUser } from '@/core/hooks/useUser'
 import { EnrollmentPersonalizationModal } from '../components/EnrollmentPersonalizationModal'
-import { HeroCompassArt } from '../components/HeroCompassArt'
 import { LIBRARY_CARD_BG, LibraryArt } from '../components/LearningHubArt'
 import AdvisorModal from '@/features/advisors/AdvisorModal'
 import { PlanVideoModal } from '../components/PlanVideoModal'
@@ -386,17 +385,30 @@ export function PreEnrollmentDashboard() {
 
       <div className="bg-surface-page font-sans text-text-primary">
         <div className="w-full flex flex-col gap-10 pb-12 pt-2 lg:gap-8 lg:pb-12 lg:pt-3 xl:gap-6 xl:pb-0 xl:pt-3">
-          {/* Banner, after the user's mockup: greeting, headline, Enroll in One Click with Customize My Plan beside it and
-              Learn More under them, on a white card with a faint sky wash; three glass picture tiles on the right (under the copy on phones) */}
+          {/* Banner, after the user's mockup: a calendar with the day ticked off on soft blue hills at sunrise fills the
+              card. The left side stays white with a faint sky wash in the corner (the user's reference), carrying the
+              greeting, headline, Enroll in One Click, Customize My Plan and Learn More, and fades into the scene on the
+              right. Below lg the greeting and headline come first, then the calendar, then the buttons. */}
           <motion.section
             ref={heroRef}
             initial={reduce ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease }}
             aria-labelledby="pre-dashboard-title"
-            className="relative isolate grid items-center gap-6 overflow-hidden rounded-[24px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),radial-gradient(80%_120%_at_100%_100%,#EFFAF2_0%,rgba(239,250,242,0)_50%),linear-gradient(#FFFFFF,#FFFFFF)] px-5 py-6 ring-1 ring-slate-200/70 sm:px-10 sm:py-10 lg:grid-cols-[minmax(0,500px)_minmax(0,1fr)] lg:gap-8 lg:py-11 xl:gap-12 dark:bg-[radial-gradient(90%_120%_at_0%_0%,#12305C_0%,rgba(18,48,92,0)_60%),radial-gradient(80%_120%_at_100%_100%,rgba(18,63,70,0.45)_0%,rgba(18,63,70,0)_50%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10"
+            className="relative isolate flex flex-col overflow-hidden rounded-[24px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),linear-gradient(#FFFFFF,#FFFFFF)] ring-1 ring-slate-200/70 lg:aspect-[1937/577] lg:flex-row lg:items-center dark:bg-[linear-gradient(180deg,#0E1A44_0%,#0B1436_100%)] dark:ring-white/10 lg:dark:bg-[#0B1436]"
           >
-            <div className="min-w-0">
+            {/* The scene, cut from the mockup with its text painted out. White with the sky wash covers its left side under
+                the copy and fades out before the calendar; dark mode dims the scene and lays navy there instead. */}
+            <img
+              src="/media/banner-calendar.webp"
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full select-none object-cover object-right lg:block dark:brightness-[0.62] dark:saturate-[1.7] dark:contrast-[1.15]"
+            />
+            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden bg-[radial-gradient(58%_125%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_62%),linear-gradient(90deg,#FFFFFF_0%,#FFFFFF_36%,rgba(255,255,255,0.75)_47%,rgba(255,255,255,0)_62%)] lg:block dark:bg-[linear-gradient(90deg,#0B1436_0%,rgba(11,20,54,0.9)_34%,rgba(11,20,54,0.3)_62%,rgba(11,20,54,0)_82%)]" />
+
+            <div className="relative min-w-0 px-5 py-6 sm:px-10 sm:py-10 lg:max-w-[620px]">
               <div>
               <p className="text-[14px] font-medium text-slate-700 dark:text-slate-300">
                 {heroGreetingName ? t(heroGreetingKeys.withName, { name: heroGreetingName }) : t(heroGreetingKeys.generic)}
@@ -410,7 +422,18 @@ export function PreEnrollmentDashboard() {
               <PersonaNotice persona={persona} className="mt-4 max-w-[560px]" />
               </div>
 
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2">
+              {/* Below lg: the calendar and sunrise side of the scene between the headline and the buttons, edge to edge,
+                  fading in and out of the card's white */}
+              <div className="pointer-events-none -mx-5 mt-4 sm:-mx-10 lg:hidden" aria-hidden>
+                <img
+                  src="/media/banner-calendar.webp"
+                  alt=""
+                  draggable={false}
+                  className="block aspect-[937/577] w-full select-none object-cover object-right [mask-image:linear-gradient(to_bottom,transparent_0%,#000_30%,#000_80%,transparent_100%)] sm:aspect-[11/5] dark:brightness-[0.62] dark:saturate-[1.7] dark:contrast-[1.15]"
+                />
+              </div>
+
+              <div className="mt-4 flex flex-col lg:mt-6 gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2">
                 {/* Primary: one-click enrollment */}
                 <button
                   type="button"
@@ -445,10 +468,6 @@ export function PreEnrollmentDashboard() {
               </button>
             </div>
 
-            {/* The picture: a compass at sunrise, the road to a flag and blocks rising in steps */}
-            <div className="pointer-events-none min-w-0 sm:mx-auto sm:w-full sm:max-w-[560px] lg:max-w-none">
-              <HeroCompassArt />
-            </div>
 
           </motion.section>
 

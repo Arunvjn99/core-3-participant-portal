@@ -36,7 +36,11 @@ export function DeferralPanel() {
 
   const toPercent = (def: Deferral, key: SourceKey) => (def.unit === 'percent' ? def[key] : (def[key] * periods * 100) / salary)
   const view = elections.deferral
-  const viewTotalPct = toPercent(view, 'preTax') + toPercent(view, 'roth')
+  // After-tax, chosen at enrollment, is part of what comes out of pay: shown and counted in the total like the dashboard
+  const viewAfter = view.afterTax ?? 0
+  const viewAfterPct = view.unit === 'percent' ? viewAfter : (viewAfter * periods * 100) / salary
+  const viewTotalPct = toPercent(view, 'preTax') + toPercent(view, 'roth') + viewAfterPct
+  const viewSources: (SourceKey | 'afterTax')[] = viewAfter > 0 ? [...SOURCES, 'afterTax'] : SOURCES
 
   const startEdit = () => {
     setD(elections.deferral)
@@ -54,7 +58,7 @@ export function DeferralPanel() {
     if (unit === d.unit) return
     // Convert the entered values so switching units doesn't change what the participant has chosen.
     const conv = (v: number) => (unit === 'dollar' ? Math.round(((v / 100) * salary) / periods * 100) / 100 : Math.round(((v * periods * 100) / salary) * 100) / 100)
-    setD({ ...d, unit, preTax: conv(d.preTax), roth: conv(d.roth), usePlanRate: false })
+    setD({ ...d, unit, preTax: conv(d.preTax), roth: conv(d.roth), afterTax: conv(d.afterTax ?? 0), usePlanRate: false })
   }
   const usePlanRate = () => {
     const base = PLAN_RULES.defaultRate
@@ -113,12 +117,12 @@ export function DeferralPanel() {
             <Pencil className="h-3.5 w-3.5" aria-hidden /> {t('profile.d.edit')}
           </button>
         </div>
-        <dl className="grid gap-4 sm:grid-cols-3">
-          {SOURCES.map((k) => (
+        <dl className={cn('grid gap-4', viewSources.length > 2 ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
+          {viewSources.map((k) => (
             <div key={k}>
               <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{t(`plan.src_${k}`)}</dt>
               <dd className="mt-0.5 text-lg font-semibold tabular-nums text-gray-900 dark:text-white">
-                {view.unit === 'percent' ? `${view[k]}%` : `${money(view[k])}`}
+                {view.unit === 'percent' ? `${view[k] ?? 0}%` : `${money(view[k] ?? 0)}`}
                 {view.unit === 'dollar' && <span className="ml-1 text-xs font-normal text-gray-500">{t('plan.def.per_paycheck')}</span>}
               </dd>
             </div>
@@ -141,12 +145,20 @@ export function DeferralPanel() {
                   {t(`plan.def.cycle_${ai.cycle}`)} · {t('plan.def.next_date', { date: fmtDate(nextIncreaseDate(ai.cycle, now, enrolledAt)) })}
                 </dd>
               </div>
-              {SOURCES.map((k) => (
-                <div key={k}>
-                  <dt className="text-xs text-gray-500 dark:text-gray-400">{t(`plan.src_${k}`)}</dt>
-                  <dd className="font-medium text-gray-900 dark:text-white">{t('plan.def.increase_until', { amount: ai.amount[k], cap: ai.cap[k] })}</dd>
+              {/* One raise to the total, as enrollment set it, or a raise per source */}
+              {ai.sourceWise ? (
+                SOURCES.map((k) => (
+                  <div key={k}>
+                    <dt className="text-xs text-gray-500 dark:text-gray-400">{t(`plan.src_${k}`)}</dt>
+                    <dd className="font-medium text-gray-900 dark:text-white">{t('plan.def.increase_until', { amount: ai.amount[k], cap: ai.cap[k] })}</dd>
+                  </div>
+                ))
+              ) : (
+                <div>
+                  <dt className="text-xs text-gray-500 dark:text-gray-400">{t('plan.def.total')}</dt>
+                  <dd className="font-medium text-gray-900 dark:text-white">{t('plan.def.increase_until', { amount: ai.amount.preTax, cap: ai.cap.preTax })}</dd>
                 </div>
-              ))}
+              )}
             </dl>
           )}
         </div>

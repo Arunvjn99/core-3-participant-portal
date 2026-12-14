@@ -1,4 +1,4 @@
-import { PLANS } from '@/features/portfolio/portfolioData'
+import { isSampleAccount, planAccount } from '@/features/portfolio/portfolioData'
 
 /**
  * Loans taken from the participant's 401(k) plan. The one source for the dashboard's loan card and the activity
@@ -7,7 +7,7 @@ import { PLANS } from '@/features/portfolio/portfolioData'
 export interface PlanLoan {
   ref: string
   /** The plan the loan was taken from */
-  planId: '401k' | 'profit-sharing'
+  planId: '401k'
   purpose: 'general' | 'residential'
   /** ISO date the loan was paid out */
   originated: string
@@ -40,12 +40,14 @@ function paymentsMade(loan: PlanLoan, now: Date): number {
 
 /** Where each plan loan stands today; loans already paid off are left out. */
 export function activeLoans(now: number = Date.now()): LoanStatus[] {
+  // The loans belong to the sample participant; a demo participant with their own balances has none
+  if (!isSampleAccount()) return []
   const today = new Date(now)
   return PLAN_LOANS.map((loan) => {
     const balance = Math.max(0, loan.amount - paymentsMade(loan, today) * loan.payment)
     return {
       ...loan,
-      planName: PLANS.find((p) => p.id === loan.planId)?.name ?? '',
+      planName: planAccount().name,
       balance,
       paidPct: Math.round(((loan.amount - balance) / loan.amount) * 100),
       paymentsLeft: Math.ceil(balance / loan.payment),

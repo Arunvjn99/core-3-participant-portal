@@ -1,3 +1,5 @@
+import { LOAN_RULES } from '@/features/transactions/tx/txData'
+
 export type LoanAIStep =
   | 'eligibility'
   | 'simulation'
@@ -19,8 +21,9 @@ export type LoanAIState = {
 
 export const LOAN_AI_STATE_KEY = 'loanAI' as const
 
-export const LOAN_PROCESSING_FEE = 50
-export const LOAN_OTHER_CHARGES = 50
+/** The plan's one-time loan fee, taken from the loan; the plan charges nothing else */
+export const LOAN_PROCESSING_FEE: number = LOAN_RULES.originationFee
+export const LOAN_OTHER_CHARGES: number = 0
 
 export function netLoanAmount(principal: number): number {
   return Math.max(0, Math.round((principal - LOAN_PROCESSING_FEE - LOAN_OTHER_CHARGES) * 100) / 100)

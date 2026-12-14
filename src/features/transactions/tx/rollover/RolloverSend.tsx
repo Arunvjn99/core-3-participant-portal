@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, Copy } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { BODY_TEXT, HEADING, MUTED_TEXT, RULE, TEXT_LINK } from '@/features/enrollment/enrollmentUi'
-import { ROLLOVER_PAYEE, TX_PLAN } from '../txData'
+import { ROLLOVER_PAYEE, txPlan } from '../txData'
 import { ChoiceCard, ChoiceGroup, FileDrop, Note, Panel, Rows, StepActions, StepIntro } from '../ui'
 import { useTxStep } from '../txStep'
 import { useRolloverDraft, useRolloverPayee, type RolloverVia } from './rolloverDraft'
@@ -20,8 +20,8 @@ export default function RolloverSend() {
 
   const tell = [
     { label: t('tx.rollover.pay_to'), lines: [payee] },
-    { label: t('tx.rollover.plan_name'), lines: [TX_PLAN.name] },
-    { label: t('tx.rollover.plan_number'), lines: [TX_PLAN.planId] },
+    { label: t('tx.rollover.plan_name'), lines: [txPlan().name] },
+    { label: t('tx.rollover.plan_number'), lines: [txPlan().planId] },
     { label: t('tx.rollover.mail_to'), lines: ROLLOVER_PAYEE.mailTo },
   ]
 
@@ -30,12 +30,11 @@ export default function RolloverSend() {
       <StepIntro title={t('tx.rollover.send_title')} sub={t('tx.rollover.send_sub')} />
 
       <Panel>
-        <ChoiceGroup label={t('tx.rollover.send_label')} className="sm:grid-cols-2">
+        <ChoiceGroup label={t('tx.rollover.send_label')} value={d.via} onValueChange={(via) => set({ via })} className="sm:grid-cols-2">
           {VIAS.map((via) => (
             <ChoiceCard
               key={via}
-              selected={d.via === via}
-              onSelect={() => set({ via })}
+              value={via}
               title={t(`tx.rollover.via.${via}`)}
               desc={t(`tx.rollover.via_desc.${via}`)}
             />

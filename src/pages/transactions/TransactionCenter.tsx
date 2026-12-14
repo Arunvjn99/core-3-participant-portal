@@ -6,14 +6,14 @@ import { BODY_TEXT, TEXT_LINK } from '@/features/enrollment/enrollmentUi'
 import { useTrackedTransactions } from '@/features/transactions/tracking/useTrackedTransactions'
 import { useTxFlowStore } from '@/features/transactions/tx/txFlowStore'
 import { ActionRow, CenterCard, CenterCardHeader, StatusPill } from '@/features/transactions/tx/center/centerParts'
-import { CenterHero } from '@/features/transactions/tx/center/PlanStrip'
+import { TransactionBanner } from '@/features/transactions/tx/center/PlanStrip'
 import { YourRequests } from '@/features/transactions/tx/center/YourRequests'
 import { TxHistory } from '@/features/transactions/tx/center/TxHistory'
 
 /**
  * The Transaction Center, built around what the participant wants to do: manage investments and bring money in.
  * Loans and withdrawals have their own page (Loans and Withdrawals, in the nav bar), so they aren't mixed in here.
- * The title and balances sit on the dashboard's blue wash; requests on their way and drafts follow when there are
+ * The title and balances sit on a grey-green glass banner with the coin stack; requests on their way and drafts follow when there are
  * any; one history at the bottom.
  * Cards are flat like the pre-enrollment dashboard's; each card starts its own transaction with a white secondary
  * button, a soft selected pill or a link.
@@ -31,9 +31,9 @@ export default function TransactionCenter() {
     <div className="transactions-page w-full min-w-0" data-page="transaction-center">
       <div className="w-full pb-6 pt-2 lg:pt-3">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Title and balances on the dashboard's blue wash */}
+          {/* Title and balances on the grey-green glass banner with the coin stack */}
           <div className="relative z-20 lg:col-span-12">
-            <CenterHero />
+            <TransactionBanner />
           </div>
 
           {hasRequests && (

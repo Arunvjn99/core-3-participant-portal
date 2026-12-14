@@ -25,7 +25,7 @@ export default function FeeReportPage() {
     const lines = [
       `${t('fees.pdf.balance')}: ${money(balance, 2)}`,
       `${t('fees.total_label')}: ${money(r.totalAnnual, 2)} (${pct(r.effectivePct, 3)})`,
-      `${t('fees.investment_title')}: ${money(r.investmentFees, 2)}`,
+      `${t('fees.investment_title')} (${pct(r.weightedExpenseRatioPct, 3)}): ${money(r.investmentFees, 2)}`,
       `${t('fees.admin_assets')} (${pct(ADMIN_FEES.assetBasedPct)}): ${money(r.adminAssetFee, 2)}`,
       `${t('fees.admin_flat')}: ${money(r.adminFlatFee, 2)}`,
       ...r.funds.map((f) => `${f.name} (${f.ticker}): ${pct(f.expenseRatioPct)} = ${money(f.annualCost, 2)}`),

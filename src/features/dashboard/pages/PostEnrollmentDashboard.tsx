@@ -34,15 +34,19 @@ import {
   Lightbulb,
   Sunrise,
   ExternalLink,
-  Scale,
-  PiggyBank,
+  HandCoins,
+  Banknote,
 } from 'lucide-react'
+import { loanAvailability, withdrawalOptions } from '@/features/transactions/tx/txData'
+import { useParticipantAge } from '@/features/transactions/tx/txFlowStore'
 import { useContributionLimits } from '@/features/contributions/useContributionLimits'
 import { PremiumBalanceChart } from '@/features/dashboard/components/PremiumBalanceChart'
 import { useEnrollment } from '@/core/hooks/useEnrollment'
 import { useElectionsStore } from '@/features/plan/electionsStore'
-import { PLANS, allHoldings, byAssetClass, weightedReturn } from '@/features/portfolio/portfolioData'
-import { ASSUMED_INFLATION, annualEmployerMatch, missedEmployerMatch, projectBalance, retirementIncome } from '@/features/enrollment/enrollmentMath'
+import { buildActivity } from '@/features/transactions/activityData'
+import { allPlanHoldings, byAssetClass } from '@/features/portfolio/portfolioData'
+import { useAccounts } from '@/features/portfolio/usePlanAccount'
+import { annualEmployerMatch, missedEmployerMatch, projectBalance, retirementIncome } from '@/features/enrollment/enrollmentMath'
 import { getGrowthRate } from '@/lib/retirementCalculations'
 import { getAppDateLocale } from '@/lib/dateLocale'
 import { useOutsideAssetsStore } from '@/features/outside-assets/outsideAssetsStore'
@@ -52,9 +56,8 @@ import { PLAN_CONFIG } from '@/features/enrollment/agent/planConfig'
 import { ASSET_SLICES, accountName, formatMoney, summarize, type AssetSlice } from '@/features/outside-assets/summary'
 import { useProfileStore } from '@/features/profile/profileStore'
 import { LOAN_PAYMENT_DAY, activeLoans } from '@/features/transactions/planLoans'
-import { useRetirementGoal } from '@/features/retirement/retirementStore'
 import { ON_TRACK_MIN, READINESS_BANDS, readinessBandOf } from '@/features/retirement/readinessBands'
-import { goalExtras } from '@/features/retirement/readinessExtras'
+import { useRetirementProjection } from '@/features/retirement/useRetirementProjection'
 import { ReadinessRing, ReadinessStatus } from '@/features/retirement/ReadinessRing'
 import { AdvisorAvatar } from '@/features/advisors/AdvisorAvatar'
 import { AppIcon, IconTile } from '@/design-system/icons'
@@ -395,7 +398,7 @@ function AnnuityPrompt() {
   return (
     <section
       aria-labelledby="annuity-title"
-      className="mt-3 flex flex-col gap-3 rounded-[20px] bg-[radial-gradient(60%_140%_at_100%_100%,#FFF3DC_0%,rgba(255,243,220,0)_60%),radial-gradient(50%_140%_at_0%_0%,#EAF2FF_0%,rgba(234,242,255,0)_60%),linear-gradient(#FFFFFF,#FFFFFF)] px-5 py-3.5 ring-1 ring-slate-200/70 sm:flex-row sm:items-center sm:gap-4 dark:bg-[radial-gradient(60%_140%_at_100%_100%,rgba(245,158,11,0.14)_0%,rgba(245,158,11,0)_60%),radial-gradient(50%_140%_at_0%_0%,rgba(59,130,246,0.16)_0%,rgba(59,130,246,0)_60%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10"
+      className="flex flex-col gap-3 rounded-[20px] bg-[radial-gradient(60%_140%_at_100%_100%,#FFF3DC_0%,rgba(255,243,220,0)_60%),radial-gradient(50%_140%_at_0%_0%,#EAF2FF_0%,rgba(234,242,255,0)_60%),linear-gradient(#FFFFFF,#FFFFFF)] px-5 py-3.5 ring-1 ring-slate-200/70 sm:flex-row sm:items-center sm:gap-4 dark:bg-[radial-gradient(60%_140%_at_100%_100%,rgba(245,158,11,0.14)_0%,rgba(245,158,11,0)_60%),radial-gradient(50%_140%_at_0%_0%,rgba(59,130,246,0.16)_0%,rgba(59,130,246,0)_60%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10"
     >
       {/* Icon beside the words at every width; the button drops under them on phones */}
       <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
@@ -433,17 +436,22 @@ export default function PostEnrollmentDashboard() {
 
   // ── Account: same balance, vested amount and holdings as Account Summary ──
   const election = useElectionsStore((s) => s.investment)
-  // Prototype demo: a participant with their own balances uses those instead
+  // Prototype demo: a participant with their own balances uses those instead (My Plan shows the same account)
   const persona = useDemoPersona()
-  const planAccount = persona?.balance !== undefined ? { ...PLANS[0], balance: persona.balance, vested: persona.vested ?? persona.balance } : PLANS[0]
-  // A second plan (457(b)) they're enrolled in counts toward the total; it's their own money, so fully vested
+  // The 401(k), and a 457(b) they're enrolled in, with the totals every page shows (useAccounts)
+  const accounts = useAccounts()
+  const planAccount = accounts.main
   const secondPlan = useSecondPlan()
-  const secondEnrolled = !!secondPlan?.enrolled
-  const secondBalance = secondEnrolled ? (secondPlan?.balance ?? 0) : 0
-  const account = secondEnrolled ? { ...planAccount, balance: planAccount.balance + secondBalance, vested: planAccount.vested + secondBalance } : planAccount
+  const secondEnrolled = !!accounts.second
+  const secondBalance = accounts.second?.balance ?? 0
+  const account = { ...planAccount, balance: accounts.balance, vested: accounts.vested }
   const dashEmployer = useProfileStore((s) => s.employment.employer)
-  const holdings = useMemo(() => allHoldings(election), [election])
-  const quarterReturn = Math.round(weightedReturn(holdings, '3M') * 10) / 10
+  // Every plan's funds, so the allocation amounts add up to the Total Balance above them
+  const holdings = allPlanHoldings(election)
+  // ── What the quick actions offer: the same loan and withdrawal amounts the Loans & Withdrawals page starts from ──
+  const participantAge = useParticipantAge()
+  const loanAvail = useMemo(() => loanAvailability(), [])
+  const withdrawMax = useMemo(() => Math.max(0, ...withdrawalOptions(participantAge).filter((o) => o.eligible).map((o) => o.max)), [participantAge])
   // ── Accounts held elsewhere, added to this plan's balance for the "All your accounts" card ──
   const outsideAccounts = useOutsideAssetsStore((s) => s.accounts)
   const { pending: nextActions, done: doneActions } = useNextBestActions()
@@ -477,23 +485,11 @@ export default function PostEnrollmentDashboard() {
   const monthlyMatch = Math.round(annualMatch / 12)
   const monthlyTotal = monthlyYou + monthlyMatch
   const fullMatch = annualMatch + missedEmployerMatch(data.salary, data.contributionPercent, data.contributionSources)
-  // What the participant set on the Retirement readiness page (goal, outside savings, location), so both show one score
-  const savedGoal = useRetirementGoal()
-  const incomeExtras = { ...goalExtras(savedGoal, data.contributionSources, getGrowthRate(data.riskLevel)), retirementAge: personalization.retirementAge }
-  const income = retirementIncome(
-    projectBalance({
-      startingBalance: personalization.currentSavings,
-      salary: data.salary,
-      ratePercent: data.contributionPercent,
-      sources: data.contributionSources,
-      years: yearsToRetirement,
-      growthRate: getGrowthRate(data.riskLevel),
-      autoIncrease: data.autoIncrease ? { amount: data.autoIncreaseAmount, max: data.autoIncreaseMax } : null,
-    }),
-    yearsToRetirement,
-    data.salary,
-    incomeExtras,
-  )
+  // What the participant set on the Retirement readiness page (goal, outside savings, location), so both show one score.
+  // The same projection Manage Plan and the Investments page read (useRetirementProjection)
+  const projection = useRetirementProjection()
+  const incomeExtras = projection.extras
+  const income = projection.current.income
   const readiness = income.readinessPct
   const readinessShown = Math.max(0, Math.min(100, Math.round(readiness)))
   const replacePct = data.salary > 0 ? Math.round((income.total / data.salary) * 100) : 0
@@ -515,10 +511,11 @@ export default function PostEnrollmentDashboard() {
     }
     const incomeAt = (ratePercent: number, autoIncrease = base.autoIncrease) =>
       retirementIncome(projectBalance({ ...base, ratePercent, autoIncrease }), yearsToRetirement, data.salary, incomeExtras)
-    // Extra savings at retirement from a change, in today's dollars, rounded to the nearest $100
+    // Extra savings at retirement from a change, rounded to the nearest $100: dollars at retirement, like the projected
+    // balance and the Investments page's recommendation, so 1% more here and 2% more there scale together
     const addedSavings = (ratePercent: number, autoIncrease = base.autoIncrease) => {
       const gain = projectBalance({ ...base, ratePercent, autoIncrease }) - projectBalance({ ...base, ratePercent: rate })
-      return Math.round(gain / Math.pow(1 + ASSUMED_INFLATION, yearsToRetirement) / 100) * 100
+      return Math.round(gain / 100) * 100
     }
     const perMonth = (yearly: number) => money(Math.round(yearly / 12))
     if (limits.match.gapPercent > 0) {
@@ -562,14 +559,24 @@ export default function PostEnrollmentDashboard() {
   // The plan's loans, worked out from their records: one shows in full, two or more as rows with a total
   const loans = useMemo(() => activeLoans(), [])
   const loansTotal = loans.reduce((sum, l) => sum + l.balance, 0)
+  // ── Recent activity: the latest of each kind from the same records as the Transaction Center's history, so the
+  //    amounts and dates are the ones it lists ──
+  const planDeferral = useElectionsStore((s) => s.deferral)
+  const autoRebalance = useElectionsStore((s) => s.investment.autoRebalance)
+  const payFrequency = useProfileStore((s) => s.employment.payrollFrequency)
+  const recent = useMemo(() => {
+    const rows = buildActivity({ deferral: planDeferral, salary: data.salary, frequency: payFrequency, balance: planAccount.balance, now: Date.now() })
+    const latest = (kind: string) => rows.find((r) => r.kind === kind && r.planId === '401k')
+    return { deferral: latest('deferral'), employer: latest('employer'), loan: latest('loan_repayment'), dividend: latest('dividend') }
+  }, [planDeferral, data.salary, payFrequency, planAccount.balance])
+  const shortDate = (at: number) => new Date(at).toLocaleDateString(locale, { month: 'short', day: '2-digit' })
   // Quick action figures come from the same place as the Transaction Center's
 
-  const riskDot: Record<typeof data.riskLevel, string> = {
-    conservative: 'bg-emerald-500',
-    balanced: 'bg-blue-500',
-    growth: 'bg-status-warning',
-    aggressive: 'bg-status-danger',
-  }
+  // The investment choice from the plan record: the plan's own portfolio, their own mix, or a risk level
+  const invMode = useElectionsStore((s) => s.investment.mode)
+  const invStyle = useElectionsStore((s) => s.investment.riskStyle)
+  const investLabel = invMode === 'plan_selected' ? t('enrollment.core.inv_plan') : invMode === 'own' ? t('enrollment.core.inv_own') : t(`enrollment.core.style_${invStyle ?? 'moderate'}`)
+  const investDot = invMode !== 'risk_style' ? 'bg-blue-500' : invStyle === 'conservative' ? 'bg-emerald-500' : invStyle === 'aggressive' ? 'bg-status-danger' : 'bg-status-warning'
 
   const segmentStyle: Record<string, { labelKey: string; color: string }> = {
     'U.S. Equity': { labelKey: 'postDashboard.seg_us', color: 'var(--chart-blue)' },
@@ -595,10 +602,16 @@ export default function PostEnrollmentDashboard() {
   }, [holdings, t, locale])
 
   const quickActions: { Icon: IconType; title: string; sub: string; href: string; tone: keyof typeof CHIP_TONES }[] = [
+    {
+      Icon: HandCoins,
+      title: t('dashboard.takeLoan'),
+      sub: loanAvail.canBorrow ? t('postDashboard.qa_loan_sub', { amount: money(loanAvail.available) }) : t('postDashboard.qa_loan_none'),
+      href: '/transactions/loan',
+      tone: 'blue',
+    },
+    { Icon: Banknote, title: t('dashboard.withdrawMoney'), sub: t('postDashboard.qa_withdraw_sub', { amount: money(withdrawMax) }), href: '/transactions/withdrawal', tone: 'blue' },
     { Icon: ArrowLeftRight, title: t('dashboard.transferFunds'), sub: t('transactions.qa_transfer_sub'), href: '/transactions/transfer', tone: 'blue' },
-    { Icon: Scale, title: t('postDashboard.qa_rebalance'), sub: t('postDashboard.qa_rebalance_sub'), href: '/transactions/rebalance', tone: 'blue' },
     { Icon: RefreshCcw, title: t('dashboard.rollOver'), sub: t('transactions.qa_rollover_sub'), href: '/transactions/rollover', tone: 'emerald' },
-    { Icon: PiggyBank, title: t('postDashboard.qa_savings'), sub: t('postDashboard.qa_savings_sub', { pct: data.contributionPercent }), href: '/enrollment/manage', tone: 'blue' },
   ]
 
   return (
@@ -623,20 +636,11 @@ export default function PostEnrollmentDashboard() {
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">{t('dashboard.totalBalance')}</p>
                     <p className="mt-1.5 text-[36px] font-bold leading-none tracking-tight tabular-nums text-text-primary">{money(Math.round(account.balance))}</p>
-                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                      <span className="inline-flex items-center gap-2 text-[13px] text-text-secondary">
-                        <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold tabular-nums ${quarterReturn >= 0 ? 'bg-status-success-bg text-status-success' : 'bg-status-danger-bg text-status-danger'}`}>
-                          <TrendingUp className={`h-3.5 w-3.5 shrink-0 ${quarterReturn < 0 ? 'rotate-180' : ''}`} aria-hidden />
-                          {`${quarterReturn >= 0 ? '+' : ''}${quarterReturn}%`}
-                        </span>
-                        {t('postDashboard.this_quarter')}
-                      </span>
-                      <span className="hidden h-4 w-px bg-slate-200 sm:block dark:bg-white/10" aria-hidden />
-                      <Link to="/account-summary" className={`group/summary text-[13px] ${TEXT_LINK}`}>
-                        {t('portfolio.view_summary')}
-                        <ChevronRight className="h-4 w-4 transition-transform group-hover/summary:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
-                      </Link>
-                    </div>
+                    {/* The way into the full breakdown, right under the balance it explains */}
+                    <Link to="/account-summary" className={`group/summary mt-3 w-fit text-[13px] ${TEXT_LINK}`}>
+                      {t('portfolio.view_summary')}
+                      <ChevronRight className="h-4 w-4 transition-transform group-hover/summary:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+                    </Link>
                   </div>
                   <div className="min-w-0 rounded-2xl bg-slate-50 px-4 py-3 sm:text-right dark:bg-white/[0.04]">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">{t('postDashboard.contributions_title')}</p>
@@ -703,7 +707,7 @@ export default function PostEnrollmentDashboard() {
                   { Icon: Lock, tone: 'blue' as const, label: t('postDashboard.vested_balance_colon'), value: money(Math.round(account.vested)) },
                   { Icon: Hourglass, tone: 'amber' as const, label: t('postDashboard.unvested_balance_colon'), value: money(Math.round(account.balance - account.vested)) },
                   // The last payroll contribution, yours and your employer's together, on the date Recent Activity shows
-                  { Icon: ArrowDownLeft, tone: 'emerald' as const, label: t('postDashboard.last_contribution_colon'), value: `${money(monthlyTotal)} · ${t('postDashboard.sample_date_oct')}` },
+                  { Icon: ArrowDownLeft, tone: 'emerald' as const, label: t('postDashboard.last_contribution_colon'), value: recent.deferral ? `${money(Math.round(recent.deferral.amount + (recent.employer?.amount ?? 0)))} · ${shortDate(recent.deferral.at)}` : '—' },
                 ].map((fact, i) => (
                   <React.Fragment key={fact.label}>
                     {i > 0 && <span className="hidden h-6 w-px shrink-0 bg-slate-200/80 sm:block dark:bg-white/10" aria-hidden />}
@@ -771,9 +775,6 @@ export default function PostEnrollmentDashboard() {
             </SpecCard>
           </div>
 
-          {/* Income for life: Retirement Edge, the annuity portal, on its own row */}
-          <AnnuityPrompt />
-
           {/* Two plans: each one's balance and what goes into it, side by side under the overview */}
           {secondEnrolled && secondPlan && (
             <section aria-labelledby="your-plans" className="mt-3">
@@ -808,6 +809,10 @@ export default function PostEnrollmentDashboard() {
               both columns end level. On small screens the two columns fold back into one list in reading order. */}
           <div className="mt-3 flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,13fr)_minmax(0,7fr)]">
             <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
+              {/* Income for life, the annuity portal: as wide as the balance card above it, at the top of the left column */}
+              <div className="order-first min-w-0 lg:order-none">
+                <AnnuityPrompt />
+              </div>
               <div className="order-1 grid min-w-0 lg:order-none">
                   {/* Financial wellness library: a glass coin over an open book (the Enrich card keeps the coin on its pedestal) */}
                     <SpecCard tone="library" flat className="group relative isolate flex min-h-[168px] overflow-hidden">
@@ -871,8 +876,8 @@ export default function PostEnrollmentDashboard() {
                         <p className="mt-0.5 pl-[46px] text-[12px] text-text-secondary">{t('postDashboard.current_asset_mix')}</p>
                       </div>
                       <div className="flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-medium text-text-secondary dark:bg-white/10">
-                        <span className={`h-2 w-2 rounded-full ${riskDot[data.riskLevel]}`} aria-hidden />
-                        {t(`enrollment.investment.risk_short_${data.riskLevel}`)}
+                        <span className={`h-2 w-2 rounded-full ${investDot}`} aria-hidden />
+                        {investLabel}
                       </div>
                     </div>
                     <div className="flex flex-1 flex-col justify-center py-2">
@@ -924,29 +929,33 @@ export default function PostEnrollmentDashboard() {
                       </Link>
                     </div>
                     <ul className="flex flex-1 flex-col justify-around divide-y divide-slate-200/80 dark:divide-white/10">
-                      <li className="flex items-center gap-3.5 py-2 first:pt-0">
-                        <IconChip Icon={ArrowDownLeft} tone="emerald" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[14px] font-bold text-text-primary">{t('postDashboard.activity_contribution')}</p>
-                          <p className="text-[12px] text-text-secondary">{t('postDashboard.activity_payroll')}</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[14px] font-bold text-status-success">+{money(monthlyYou, true)}</p>
-                          <p className="text-[12px] text-text-secondary">{t('postDashboard.sample_date_oct')}</p>
-                        </div>
-                      </li>
-                      <li className="flex items-center gap-3.5 py-2">
-                        <IconChip Icon={Building2} tone="blue" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[14px] font-bold text-text-primary">{t('postDashboard.activity_employer_match')}</p>
-                          <p className="text-[12px] text-text-secondary">{t('postDashboard.activity_safe_harbor')}</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[14px] font-bold text-status-success">+{money(monthlyMatch, true)}</p>
-                          <p className="text-[12px] text-text-secondary">{t('postDashboard.sample_date_oct')}</p>
-                        </div>
-                      </li>
-                      {loans.length > 0 && (
+                      {recent.deferral && (
+                        <li className="flex items-center gap-3.5 py-2 first:pt-0">
+                          <IconChip Icon={ArrowDownLeft} tone="emerald" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[14px] font-bold text-text-primary">{t('postDashboard.activity_contribution')}</p>
+                            <p className="text-[12px] text-text-secondary">{t('postDashboard.activity_payroll')}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[14px] font-bold text-status-success">+{money(recent.deferral.amount, true)}</p>
+                            <p className="text-[12px] text-text-secondary">{shortDate(recent.deferral.at)}</p>
+                          </div>
+                        </li>
+                      )}
+                      {recent.employer && (
+                        <li className="flex items-center gap-3.5 py-2 first:pt-0">
+                          <IconChip Icon={Building2} tone="blue" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[14px] font-bold text-text-primary">{t('postDashboard.activity_employer_match')}</p>
+                            <p className="text-[12px] text-text-secondary">{t('postDashboard.activity_safe_harbor')}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[14px] font-bold text-status-success">+{money(recent.employer.amount, true)}</p>
+                            <p className="text-[12px] text-text-secondary">{shortDate(recent.employer.at)}</p>
+                          </div>
+                        </li>
+                      )}
+                      {loans.length > 0 && recent.loan && (
                         <li className="flex items-center gap-3.5 py-2">
                           <IconChip Icon={CreditCard} tone="amber" />
                           <div className="min-w-0 flex-1">
@@ -955,21 +964,24 @@ export default function PostEnrollmentDashboard() {
                           </div>
                           <div className="text-right">
                             <p className="text-[14px] font-bold tabular-nums text-text-primary">{money(loans[0].payment, true)}</p>
-                            <p className="text-[12px] text-text-secondary">{t('postDashboard.sample_date_oct')}</p>
+                            <p className="text-[12px] text-text-secondary">{shortDate(recent.loan.at)}</p>
                           </div>
                         </li>
                       )}
-                      <li className="flex items-center gap-3.5 py-2 last:pb-0">
-                        <IconChip Icon={RefreshCcw} tone="slate" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[14px] font-bold text-text-primary">{t('postDashboard.activity_rebalance')}</p>
-                          <p className="text-[12px] text-text-secondary">{t('postDashboard.activity_auto_quarterly')}</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[14px] font-medium text-text-secondary">{t('common.completed')}</p>
-                          <p className="text-[12px] text-text-secondary">{t('postDashboard.sample_date_oct1')}</p>
-                        </div>
-                      </li>
+                      {/* Dividends reinvested each quarter; auto-rebalance shows only when the participant turned it on */}
+                      {recent.dividend && (
+                        <li className="flex items-center gap-3.5 py-2 last:pb-0">
+                          <IconChip Icon={RefreshCcw} tone="slate" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[14px] font-bold text-text-primary">{t('tx.center.activity.dividend')}</p>
+                            <p className="text-[12px] text-text-secondary">{autoRebalance ? t('postDashboard.activity_auto_quarterly') : t('postDashboard.activity_dividend_sub')}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[14px] font-bold tabular-nums text-status-success">+{money(recent.dividend.amount, true)}</p>
+                            <p className="text-[12px] text-text-secondary">{shortDate(recent.dividend.at)}</p>
+                          </div>
+                        </li>
+                      )}
                     </ul>
                   </SpecCard>
               </div>
@@ -1154,7 +1166,7 @@ export default function PostEnrollmentDashboard() {
                       </>
                     ) : (
                       <>
-                        <p className="text-[12px] text-text-secondary">{t('outside_assets.slice.plan')}</p>
+                        <p className="text-[12px] text-text-secondary">{t(secondEnrolled ? 'outside_assets.slice.plans' : 'outside_assets.slice.plan')}</p>
                         <p className="mt-0.5 text-[22px] font-bold leading-tight tabular-nums text-text-primary">{formatMoney(allAccounts.slices.plan, locale)}</p>
                         <p className="mt-1.5 text-[13px] leading-snug text-slate-600 dark:text-slate-300">{t('outside_assets.card_invite')}</p>
                       </>

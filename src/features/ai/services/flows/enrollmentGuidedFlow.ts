@@ -1,5 +1,6 @@
 import { assistantMessage } from '../messageUtils'
-import { ENROLLMENT_PLANS } from '../userFinancials'
+import { PLAN_CONFIG } from '@/features/enrollment/agent/planConfig'
+import { ENROLLMENT_PLANS, estimatedAnnualSavings, participantAge, participantSalary, startingContributionPercent } from '../userFinancials'
 import type {
   CoreAIStructuredPayload,
   EnrollmentContributionPayload,
@@ -22,20 +23,24 @@ function enrollmentNextState(enrollmentAI: EnrollmentAIState): LocalFlowState {
   return { type: 'enrollment', step: 1, context: { guided: true, [ENROLLMENT_AI_STATE_KEY]: enrollmentAI } }
 }
 
+/** Each plan's yearly savings at the starting rate, for this participant's pay and the plan's match */
 function planSelectionPayload(selectedPlanId?: string): PlanSelectionCardPayload {
-  return { plans: ENROLLMENT_PLANS, selectedPlanId }
+  const savings = estimatedAnnualSavings(startingContributionPercent())
+  return { plans: ENROLLMENT_PLANS.map((p) => ({ ...p, estimatedAnnualSavings: savings })), selectedPlanId }
 }
 
 function contributionPayload(planId: string, planLabel: string): EnrollmentContributionPayload {
-  const plan = ENROLLMENT_PLANS.find((p) => p.id === planId)
+  const rate = startingContributionPercent()
   return {
     planId,
     planLabel,
-    contributionMin: 1,
-    contributionMax: 25,
-    contributionValue: 6,
-    employerMatchPercent: planId === 'safe_harbor' ? 4 : planId === 'core_401k' ? 4 : 3,
-    estimatedAnnualSavings: plan?.estimatedAnnualSavings ?? 6_000,
+    contributionMin: PLAN_CONFIG.contribution.min,
+    contributionMax: PLAN_CONFIG.contribution.max,
+    contributionValue: rate,
+    employerMatchPercent: PLAN_CONFIG.match.capPercent,
+    estimatedAnnualSavings: estimatedAnnualSavings(rate),
+    annualSalary: participantSalary(),
+    age: participantAge(),
   }
 }
 
@@ -45,11 +50,12 @@ function investmentPayload(planId: string, planLabel: string, contribution: numb
 
 function reviewPayload(enrollmentAI: EnrollmentAIState): EnrollmentReviewPayload {
   const plan = ENROLLMENT_PLANS.find((p) => p.id === enrollmentAI.data.planId) ?? ENROLLMENT_PLANS[0]!
+  const contribution = enrollmentAI.data.contribution ?? startingContributionPercent()
   return {
     planLabel: enrollmentAI.data.planLabel ?? plan.label,
-    contribution: enrollmentAI.data.contribution ?? 6,
+    contribution,
     investment: enrollmentAI.data.investmentLabel ?? 'Target Date Fund',
-    estimatedAnnualSavings: plan.estimatedAnnualSavings,
+    estimatedAnnualSavings: estimatedAnnualSavings(contribution),
   }
 }
 
@@ -100,7 +106,7 @@ export function runEnrollmentGuidedFlow(
       return {
         messages: [
           assistantMessage(
-            `Great choice — the **${structured.planLabel}** is a solid pick. Now, how much of each paycheck do you want to put in? Most people start around 6% to capture the full employer match.`,
+            `Great choice. The **${structured.planLabel}** is a solid pick. Now, how much of each paycheck do you want to put in? Saving at least ${PLAN_CONFIG.match.capPercent}% gets you the full employer match.`,
             {
               interactiveType: 'enrollment_contribution_card',
               interactivePayload: contributionPayload(structured.planId, structured.planLabel),
@@ -187,7 +193,7 @@ export function runEnrollmentGuidedFlow(
       return {
         messages: [
           assistantMessage(
-            'Here is a quick breakdown: **CORE 401(k)** gives you the most flexibility — Roth, traditional, and after-tax options with a 4% employer match. **Safe Harbor** guarantees the match and vests immediately. **Basic** is the simplest with the lowest fees. Most people go with CORE 401(k) for the flexibility.',
+            `Here is a quick breakdown. **CORE 401(k)** gives you the most flexibility: Roth, traditional and after-tax options, with an employer match on the first ${PLAN_CONFIG.match.capPercent}% you save. **Safe Harbor** guarantees the match and vests immediately. **Basic** is the simplest, with the lowest fees. Most people go with CORE 401(k) for the flexibility.`,
             {
               interactiveType: 'plan_selection_card',
               interactivePayload: planSelectionPayload(enrollmentAI.data.planId),
@@ -231,7 +237,7 @@ export function runEnrollmentGuidedFlow(
     },
     investment: {
       type: 'enrollment_investment_card',
-      payload: investmentPayload(enrollmentAI.data.planId ?? 'core_401k', enrollmentAI.data.planLabel ?? 'CORE 401(k) Plan', enrollmentAI.data.contribution ?? 6),
+      payload: investmentPayload(enrollmentAI.data.planId ?? 'core_401k', enrollmentAI.data.planLabel ?? 'CORE 401(k) Plan', enrollmentAI.data.contribution ?? startingContributionPercent()),
       step: { current: 3, total: 4, label: 'Investment Strategy' },
     },
     review: {

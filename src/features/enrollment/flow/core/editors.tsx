@@ -20,6 +20,11 @@ interface Ctx {
   periods: number
   locale: string
   now: number
+  retireAge?: number
+  /** For auto-increase: the balance at retirement with and without the settings being edited, and where the rate goes */
+  autoImpact?: (e: Election) => { projected: number; without: number; from: number; to: number; reach: string | null }
+  /** Short money, as on the page ($1.20M, $845K) */
+  format?: (v: number) => string
 }
 
 const label = 'text-[13px] font-medium text-slate-900 dark:text-white'
@@ -332,15 +337,7 @@ export function ContributionEditor({ value, onChange, ctx, onPendingChange }: { 
           Title, match badge and the month's total share one row, so the card stays short. */}
       <div className="rounded-2xl bg-slate-50 px-4 py-3 dark:bg-white/[0.04]">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <p className={heading}>{t('enrollment.core.ed.impact_title')}</p>
-            {match >= fullMatch && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
-                {t('enrollment.core.m_match_full')}
-              </span>
-            )}
-          </div>
+          <p className={cn(heading, 'min-w-0')}>{t('enrollment.core.ed.impact_title')}</p>
           {/* The month's total, the number that matters most */}
           <p className="shrink-0 whitespace-nowrap text-right">
             <span className="text-[22px] font-bold leading-none tabular-nums text-slate-900 dark:text-white">{money(monthly + match / 12)}</span>
@@ -356,6 +353,13 @@ export function ContributionEditor({ value, onChange, ctx, onPendingChange }: { 
               emp: <strong className="font-semibold text-emerald-700 dark:text-emerald-400" />,
             }}
           />
+          {/* Right after the employer's part, which is what it's about */}
+          {match >= fullMatch && (
+            <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 align-[1px] text-[11px] font-semibold leading-4 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
+              {t('enrollment.core.m_match_full')}
+            </span>
+          )}
         </p>
         {/* The month's total as one bar: your part and your employer's */}
         <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" aria-hidden>
@@ -387,6 +391,8 @@ export function AutoIncreaseEditor({ value, onChange, ctx }: { value: Election; 
   const [capMin, capMax] = PLAN_LIMITS.autoCap
   const sliderValue = 'text-[15px] font-semibold tabular-nums text-slate-900 dark:text-white'
   const sliderEnds = 'mt-1.5 flex justify-between text-[12px] tabular-nums text-slate-500 dark:text-gray-400'
+  const impact = ctx.autoImpact?.(value)
+  const fmt = ctx.format
 
   return (
     <div className="space-y-6">
@@ -402,6 +408,33 @@ export function AutoIncreaseEditor({ value, onChange, ctx }: { value: Election; 
           label={t('enrollment.core.ed.auto_title')}
         />
       </div>
+
+      {/* What these settings do, updated as the sliders move: the balance at retirement, what auto-increase adds to it,
+          and where the rate goes */}
+      {impact && fmt && (
+        <div className="rounded-2xl bg-slate-50 px-4 py-3 dark:bg-white/[0.04]">
+          <div className="flex items-center justify-between gap-3">
+            <p className={cn(heading, 'min-w-0')}>{t('enrollment.core.m_proj', { age: ctx.retireAge })}</p>
+            <p className="shrink-0 whitespace-nowrap text-[22px] font-bold leading-none tabular-nums text-slate-900 dark:text-white">{fmt(impact.projected)}</p>
+          </div>
+          <p className="mt-1.5 text-[13px] leading-[1.6] text-slate-600 dark:text-gray-300">
+            {!a.enabled ? (
+              t('enrollment.core.ed.auto_impact_off', { rate: impact.from })
+            ) : !impact.reach ? (
+              t('enrollment.core.ed.auto_impact_capped', { rate: impact.from })
+            ) : (
+              <>
+                <Trans
+                  i18nKey="enrollment.core.ed.auto_impact_more"
+                  values={{ more: fmt(impact.projected - impact.without), age: ctx.retireAge }}
+                  components={{ emp: <strong className="font-semibold text-emerald-700 dark:text-emerald-400" /> }}
+                />{' '}
+                {t('enrollment.core.ed.auto_impact_path', { from: impact.from, to: impact.to, date: impact.reach })}
+              </>
+            )}
+          </p>
+        </div>
+      )}
 
       <AnimatePresence initial={false}>
         {showSettings && (

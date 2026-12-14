@@ -21,6 +21,8 @@ interface EnrollmentValues {
   riskStyle?: RiskStyle
   /** Set when the Roth source is invested differently from pre-tax */
   allocationRoth?: Allocation
+  /** Set when after-tax savings are invested differently from pre-tax */
+  allocationAfterTax?: Allocation
   autoRebalance?: boolean
   sdbOptedIn?: boolean
   sdbTrackSeparately?: boolean
@@ -43,6 +45,8 @@ interface ElectionsState {
   optOut: () => void
   /** Called when the participant finishes enrolment, so the plan page reflects what they chose. */
   applyEnrollment: (v: EnrollmentValues) => void
+  /** Back to the plan's defaults, on sign-out, so the next participant doesn't see these choices */
+  reset: () => void
 }
 
 export const useElectionsStore = create<ElectionsState>()(
@@ -90,6 +94,8 @@ export const useElectionsStore = create<ElectionsState>()(
           history: [{ id: uid(), at: Date.now(), change: 'opt_out', params: {}, by: 'participant' }, ...s.history],
         })),
 
+      reset: () => set({ deferral: DEFAULT_DEFERRAL, autoIncrease: DEFAULT_AUTO_INCREASE, investment: DEFAULT_INVESTMENT, history: [], optedOut: false, seeded: false }),
+
       applyEnrollment: (v) =>
         set((s) => {
           const now = Date.now()
@@ -115,8 +121,8 @@ export const useElectionsStore = create<ElectionsState>()(
             investment: {
               ...s.investment,
               mode: v.mode ?? (v.allocation || v.risk ? 'own' : 'plan_selected'),
-              allocations: { all: allocation, preTax: allocation, roth: v.allocationRoth ?? allocation },
-              applyAllSources: !v.allocationRoth,
+              allocations: { all: allocation, preTax: allocation, roth: v.allocationRoth ?? allocation, ...(v.allocationAfterTax && { afterTax: v.allocationAfterTax }) },
+              applyAllSources: !v.allocationRoth && !v.allocationAfterTax,
               riskStyle: v.riskStyle ?? s.investment.riskStyle,
               autoRebalance: v.autoRebalance ?? s.investment.autoRebalance,
               sdbOptedIn: v.sdbOptedIn ?? s.investment.sdbOptedIn,

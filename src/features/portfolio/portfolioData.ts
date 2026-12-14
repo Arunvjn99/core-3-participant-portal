@@ -1,12 +1,22 @@
-import { fundByTicker, type PlanFund } from '@/features/plan/planFunds'
+import i18n from '@/core/i18n'
+import { useEnrollmentDraftStore } from '@/core/store/enrollmentDraftStore'
+import { useDemoStore } from '@/features/demo/demoStore'
+import { personaById } from '@/features/demo/personas'
+import { useProfileStore } from '@/features/profile/profileStore'
+import { fundByTicker, type PlanFund, type Returns } from '@/features/plan/planFunds'
+import { FUND_MARKET } from '@/features/plan/marketData'
 import type { Allocation, InvestmentElection, SourceKey } from '@/features/plan/electionsData'
 
 /**
  * Account balances and holdings. SAMPLE DATA: balances, source mix and NAVs are illustrative; holdings are
  * derived from the participant's real investment election so the views stay consistent with what they chose.
+ *
+ * Every screen gets the participant's accounts from here (planAccount, secondPlanAccount, participantAccounts), so the
+ * balance is the same number on the dashboard, My Plan, Investments, Account Summary, Transactions, fees and the
+ * assistant. A demo participant with their own balances, and a 457(b) they enrolled in, flow through to all of them.
  */
 export interface PlanAccount {
-  id: string
+  id: '401k' | '457b'
   name: string
   planId: string
   type: string
@@ -15,13 +25,52 @@ export interface PlanAccount {
   vested: number
 }
 
-export const PLANS: PlanAccount[] = [
-  { id: '401k', name: 'Savings and Retirement 401(k) Plan', planId: '124542', type: '401(k)', status: 'participating', balance: 274_200.82, vested: 249_800 },
-  { id: 'profit-sharing', name: 'Profit Sharing and Employee Ownership Plan', planId: '124890', type: 'Profit Sharing', status: 'participating', balance: 13_250, vested: 13_250 },
-]
+/** The sample participant's 401(k), before a demo participant's own balances replace it */
+const SAMPLE_401K = { planId: '124542', balance: 274_200.82, vested: 249_800 }
+/** The 457(b) plan's identifier, as enrollment and My Plan show it */
+export const SECOND_PLAN_ID = 'PLAN-457B-001'
 
-export const TOTAL_BALANCE = PLANS.reduce((s, p) => s + p.balance, 0)
-export const TOTAL_VESTED = PLANS.reduce((s, p) => s + p.vested, 0)
+const employer = () => useProfileStore.getState().employment.employer
+
+/** The participant's 401(k): the sample account, or a demo participant's own balances */
+export function planAccount(): PlanAccount {
+  const persona = personaById(useDemoStore.getState().personaId)
+  const own = persona?.balance !== undefined
+  return {
+    id: '401k',
+    name: i18n.t('enrollment.rw.plan_name', { employer: employer() }),
+    planId: SAMPLE_401K.planId,
+    type: i18n.t('plan2.main_type'),
+    status: 'participating',
+    balance: own ? (persona.balance as number) : SAMPLE_401K.balance,
+    vested: own ? (persona.vested ?? (persona.balance as number)) : SAMPLE_401K.vested,
+  }
+}
+
+/** True for the sample participant; a demo participant with their own balances has none of the sample's loans */
+export const isSampleAccount = () => personaById(useDemoStore.getState().personaId)?.balance === undefined
+
+/** The 457(b), once the participant is enrolled in it; their own money, so fully vested */
+export function secondPlanAccount(): PlanAccount | null {
+  const sp = useEnrollmentDraftStore.getState().draftData.secondPlan
+  if (!sp?.offered || !sp.enrolled) return null
+  const balance = sp.balance ?? 0
+  return { id: '457b', name: i18n.t('plan2.name', { employer: employer() }), planId: SECOND_PLAN_ID, type: i18n.t('plan2.type'), status: 'participating', balance, vested: balance }
+}
+
+/** Every plan account the participant holds, and their totals: the Total Balance every page shows */
+export function participantAccounts() {
+  const main = planAccount()
+  const second = secondPlanAccount()
+  const plans = second ? [main, second] : [main]
+  return {
+    plans,
+    main,
+    second,
+    balance: plans.reduce((sum, p) => sum + p.balance, 0),
+    vested: plans.reduce((sum, p) => sum + p.vested, 0),
+  }
+}
 
 export type SourceId = 'preTax' | 'roth' | 'match' | 'afterTax' | 'profitSharing' | 'rollover' | 'qnec' | 'safeHarbor' | 'discretionary' | 'catchUp' | 'rolloverRoth'
 
@@ -40,8 +89,8 @@ export const SOURCE_MIX: { id: SourceId; pct: number }[] = [
   { id: 'rolloverRoth', pct: 0.87 },
 ]
 
-/** Placeholder net asset value per share as of the "as of" date. */
-export const NAV: Record<string, number> = { VTSAX: 142.3, VIMAX: 64.5, VIGAX: 188.1, VSGAX: 98.1, VBTLX: 10.12, PONAX: 9.85, VWIGX: 32.4, VEMAX: 41.2, VGSLX: 18.6 }
+/** Each fund's unit value at the market data's close */
+export const NAV: Record<string, number> = Object.fromEntries(Object.entries(FUND_MARKET).map(([ticker, m]) => [ticker, m.nav]))
 
 export interface Holding {
   ticker: string
@@ -57,6 +106,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100
 export function allocationForSource(e: InvestmentElection, source: SourceId): Allocation {
   if (e.applyAllSources) return e.allocations.all
   if (source === 'preTax') return e.allocations.preTax
+  // After-tax savings in their own mix, as enrollment set them
+  if (source === 'afterTax' && e.allocations.afterTax) return e.allocations.afterTax
   if (source === 'roth') return e.allocations.roth
   return e.allocations.all
 }
@@ -90,7 +141,7 @@ export function holdingsFor(balance: number, allocation: Allocation): Holding[] 
 }
 
 /** Balance of each money source; rounding differences are absorbed by the largest source so they add up to the plan balance. */
-export function sourceBalances(planBalance = PLANS[0].balance): Record<SourceId, number> {
+export function sourceBalances(planBalance = planAccount().balance): Record<SourceId, number> {
   const out = Object.fromEntries(SOURCE_MIX.map((s) => [s.id, round2((planBalance * s.pct) / 100)])) as Record<SourceId, number>
   const diff = round2(planBalance - Object.values(out).reduce((a, b) => a + b, 0))
   if (diff !== 0) out.preTax = round2(out.preTax + diff)
@@ -127,6 +178,26 @@ export function allHoldings(e: InvestmentElection): Holding[] {
   return [...byTicker.values()].sort((a, b) => b.value - a.value)
 }
 
+/** One plan's holdings: the 401(k) across its money sources, or the 457(b) in the participant's all-sources mix */
+export function planHoldings(e: InvestmentElection, plan: PlanAccount): Holding[] {
+  return plan.id === '401k' ? allHoldings(e) : holdingsFor(plan.balance, e.allocations.all).sort((a, b) => b.value - a.value)
+}
+
+/** Holdings across every plan the participant holds, grouped by fund: they add up to the Total Balance */
+export function allPlanHoldings(e: InvestmentElection): Holding[] {
+  const byTicker = new Map<string, Holding>()
+  for (const plan of participantAccounts().plans) {
+    for (const h of planHoldings(e, plan)) {
+      const cur = byTicker.get(h.ticker)
+      if (cur) {
+        cur.value = round2(cur.value + h.value)
+        cur.units = Math.round((cur.units + h.units) * 1000) / 1000
+      } else byTicker.set(h.ticker, { ...h })
+    }
+  }
+  return [...byTicker.values()].sort((a, b) => b.value - a.value)
+}
+
 export function byAssetClass(holdings: Holding[]): { assetClass: string; value: number; holdings: Holding[] }[] {
   const map = new Map<string, Holding[]>()
   for (const h of holdings) map.set(h.fund.assetClass, [...(map.get(h.fund.assetClass) ?? []), h])
@@ -141,26 +212,50 @@ export function investedBalance(h: Holding): number {
 export type Period = '1M' | '3M' | '6M' | 'YTD' | '1Y' | '3Y' | '5Y' | '10Y'
 export const PERIODS: Period[] = ['1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', '10Y']
 
-/** Return for a period, derived from the fund's reported annual returns. Sample data. */
+/** A fund's real trailing return for a period, from the market data */
 export function periodReturn(f: PlanFund, p: Period): number {
-  const r = f.returns
+  return periodReturnOf(f.returns, p)
+}
+
+/** The same period return for any set of returns, such as a benchmark's */
+export function periodReturnOf(r: Returns, p: Period): number {
   switch (p) {
-    case '1M': return r.y1 / 12
-    case '3M': return r.y1 / 4
-    case '6M': return r.y1 / 2
+    case '1M': return r.m1
+    case '3M': return r.m3
+    case '6M': return r.m6
     case 'YTD': return r.ytd
     case '1Y': return r.y1
-    case '3Y': return (r.y1 * 2 + r.y5) / 3
+    case '3Y': return r.y3
     case '5Y': return r.y5
     case '10Y': return r.y10
   }
 }
 
-/** Value-weighted return for a set of holdings. */
+/** Periods whose returns are yearly averages, and how many years they cover */
+const PERIOD_YEARS: Partial<Record<Period, number>> = { '3Y': 3, '5Y': 5, '10Y': 10 }
+
+/**
+ * Return for a set of holdings over a period: what the mix grew by, holding each fund from the start of the period in
+ * the proportions it is held now. For three years and longer, the yearly average of that growth, so it matches the
+ * five-year line of the Portfolio Performance chart.
+ */
 export function weightedReturn(hs: Holding[], p: Period): number {
   const total = hs.reduce((s, h) => s + h.value, 0)
-  return total > 0 ? hs.reduce((s, h) => s + (h.value / total) * periodReturn(h.fund, p), 0) : 0
+  if (total <= 0) return 0
+  const years = PERIOD_YEARS[p]
+  if (!years) return hs.reduce((s, h) => s + (h.value / total) * periodReturn(h.fund, p), 0)
+  const growth = hs.reduce((s, h) => s + (h.value / total) * (1 + periodReturn(h.fund, p) / 100) ** years, 0)
+  return (growth ** (1 / years) - 1) * 100
 }
+
+/** How much a plan's investments moved over the past month, in %: the same 1M figure the Investments page shows */
+export function monthChange(e: InvestmentElection, plan: PlanAccount): number {
+  return weightedReturn(planHoldings(e, plan), '1M')
+}
+
+/** A change in %, signed and with one decimal, as the participant's language writes it: +1.1% or +1,1 % */
+export const signedPct = (pct: number) =>
+  new Intl.NumberFormat(i18n.language, { style: 'percent', signDisplay: 'exceptZero', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(pct / 100)
 
 export interface SdbAccount {
   number: string

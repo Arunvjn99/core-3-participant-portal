@@ -8,11 +8,11 @@ import { cn } from '@/lib/cn'
 import { getAppDateLocale } from '@/lib/dateLocale'
 import { useNow } from '@/lib/useNow'
 import { useElectionsStore } from '@/features/plan/electionsStore'
-import { PLAN_DEFAULT_ALLOCATION } from '@/features/plan/electionsData'
 import {
-  PLANS, SOURCE_MIX, allocationForSource, allHoldings, byAssetClass, holdingsFor, sourceBalances,
+  SOURCE_MIX, allocationForSource, allHoldings, byAssetClass, holdingsFor, planHoldings, sourceBalances,
   type Holding, type SourceId,
 } from './portfolioData'
+import { useAccounts } from './usePlanAccount'
 
 type Tab = 'sources' | 'investments'
 type SortKey = 'name' | 'balance'
@@ -30,20 +30,23 @@ export default function AccountSummaryPage() {
   const now = useNow()
   const election = useElectionsStore((s) => s.investment)
 
-  const [planId, setPlanId] = useState(PLANS[0].id)
+  // The plans the participant holds: the 401(k), and the 457(b) once they enroll in it
+  const { plans } = useAccounts()
+  const [planId, setPlanId] = useState<string>('401k')
   const [tab, setTab] = useState<Tab>('sources')
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'balance', dir: 'desc' })
   const [open, setOpen] = useState<string | null>(null)
 
-  const plan = PLANS.find((p) => p.id === planId) ?? PLANS[0]
+  const plan = plans.find((p) => p.id === planId) ?? plans[0]
   const money = (v: number) => `$${v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const asOf = new Date(now).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
 
   const rows: Row[] = useMemo(() => {
     if (plan.id !== '401k') {
-      const hs = holdingsFor(plan.balance, PLAN_DEFAULT_ALLOCATION)
+      // The 457(b) holds only what the participant saves from pay
+      const hs = planHoldings(election, plan)
       return tab === 'sources'
-        ? [{ id: 'profitSharing', label: t('portfolio.src.profitSharing'), balance: plan.balance, holdings: hs }]
+        ? [{ id: 'preTax', label: t('portfolio.src.preTax'), balance: plan.balance, holdings: hs }]
         : byAssetClass(hs).map((g) => ({ id: g.assetClass, label: g.assetClass, balance: g.value, holdings: g.holdings }))
     }
     if (tab === 'sources') {
@@ -75,7 +78,7 @@ export default function AccountSummaryPage() {
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t('portfolio.summary.subtitle')}</p>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t('portfolio.summary.plans')}>
-          {PLANS.map((p) => (
+          {plans.map((p) => (
             <button
               key={p.id}
               type="button"
@@ -181,7 +184,6 @@ export default function AccountSummaryPage() {
               </tfoot>
             </table>
           </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('portfolio.sample_note')}</p>
         </section>
       </div>
     </AnimatedPage>

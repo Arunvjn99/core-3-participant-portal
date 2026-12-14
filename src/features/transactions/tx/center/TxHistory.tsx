@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronUp, History } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp, History } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { useNow } from '@/lib/useNow'
 import { useEnrollmentDraftStore } from '@/core/store/enrollmentDraftStore'
@@ -38,11 +38,25 @@ export function TxHistory() {
   const labelOf = (r: HistoryRow) => ('key' in r.label ? t(r.label.key) : r.label.text)
   const amountText = (r: HistoryRow) =>
     r.amount == null ? '' : r.group === 'invest' ? usd(r.amount, true) : `${r.amount > 0 ? '+' : '−'}${usd(Math.abs(r.amount), true)}`
-  const amountClass = (r: HistoryRow) =>
-    cn(
-      'whitespace-nowrap text-right text-[14px] font-semibold tabular-nums',
-      r.status === 'cancelled' ? cn(MUTED_TEXT, 'line-through') : r.amount != null && r.amount > 0 && r.group === 'in' ? 'text-emerald-700 dark:text-emerald-300' : HEADING,
+  /** Money in (green, arrow in) or out (red, arrow out); investment changes move money inside the account, so neither */
+  const directionOf = (r: HistoryRow) => (r.amount == null || r.group === 'invest' ? null : r.amount > 0 ? 'in' : 'out')
+  const amountClass = (r: HistoryRow) => {
+    const dir = directionOf(r)
+    return cn(
+      'whitespace-nowrap text-[14px] font-semibold tabular-nums',
+      r.status === 'cancelled' ? cn(MUTED_TEXT, 'line-through') : dir === 'in' ? 'text-emerald-700 dark:text-emerald-300' : dir === 'out' ? 'text-red-700 dark:text-red-300' : HEADING,
     )
+  }
+  const amount = (r: HistoryRow) => {
+    const dir = directionOf(r)
+    const Arrow = dir === 'in' ? ArrowDownLeft : ArrowUpRight
+    return (
+      <span className={cn('inline-flex items-center justify-end gap-1', amountClass(r))}>
+        {dir && <Arrow className="h-4 w-4 shrink-0" strokeWidth={2.25} aria-hidden />}
+        {amountText(r)}
+      </span>
+    )
+  }
   const cancelled = <StatusPill tone="slate">{t('tx.center.status_cancelled')}</StatusPill>
 
   return (
@@ -90,7 +104,7 @@ export function TxHistory() {
                   {r.status === 'cancelled' && cancelled}
                 </p>
               </div>
-              <span className={amountClass(r)}>{amountText(r)}</span>
+              <span className="shrink-0 text-right">{amount(r)}</span>
             </li>
           ))}
         </ul>
@@ -118,7 +132,7 @@ export function TxHistory() {
                     {r.ref && <span className={cn('ml-2 font-mono text-[12px]', MUTED_TEXT)}>{r.ref}</span>}
                     {r.status === 'cancelled' && <span className="ml-2 align-middle">{cancelled}</span>}
                   </td>
-                  <td className={cn('py-2.5', amountClass(r))}>{amountText(r)}</td>
+                  <td className="py-2.5 text-right">{amount(r)}</td>
                 </tr>
               ))}
             </tbody>

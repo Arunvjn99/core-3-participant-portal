@@ -8,11 +8,18 @@ interface ChatMessage {
 
 interface AIStore {
   isChatOpen: boolean
+  /**
+   * What the chat panel shows: Core AI's general conversation, or a task conversation (a loan or a withdrawal)
+   * opened from a page's entry point with that task already loaded
+   */
+  chatMode: 'general' | 'task'
   isSearchOpen: boolean
   chatHistory: ChatMessage[]
   /** A question to send as soon as the chat panel opens (e.g. from a glossary popover) */
   pendingQuestion: string | null
   openChat: () => void
+  /** Opens the chat panel on the task conversation that was just loaded */
+  openTaskChat: () => void
   askAI: (question: string) => void
   takePendingQuestion: () => string | null
   closeChat: () => void
@@ -25,11 +32,13 @@ interface AIStore {
 
 export const useAIStore = create<AIStore>((set, get) => ({
   isChatOpen: false,
+  chatMode: 'general',
   isSearchOpen: false,
   chatHistory: [],
   pendingQuestion: null,
-  openChat: () => set({ isChatOpen: true }),
-  askAI: (question) => set({ isChatOpen: true, pendingQuestion: question }),
+  openChat: () => set({ isChatOpen: true, chatMode: 'general' }),
+  openTaskChat: () => set({ isChatOpen: true, chatMode: 'task' }),
+  askAI: (question) => set({ isChatOpen: true, chatMode: 'general', pendingQuestion: question }),
   takePendingQuestion: () => {
     const q = get().pendingQuestion
     if (q) set({ pendingQuestion: null })

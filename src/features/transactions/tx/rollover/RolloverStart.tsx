@@ -37,12 +37,16 @@ export default function RolloverStart() {
       </Panel>
 
       <Panel className="mt-4">
-        <ChoiceGroup label={t('tx.rollover.from_label')} className="sm:grid-cols-2">
+        <ChoiceGroup
+          label={t('tx.rollover.from_label')}
+          value={d.from}
+          onValueChange={(from) => set({ from, ...(moneyAllowed(from, d.money) ? {} : { money: 'pre_tax' as const }) })}
+          className="sm:grid-cols-2"
+        >
           {ROLLOVER_FROM.map((from) => (
             <ChoiceCard
               key={from}
-              selected={d.from === from}
-              onSelect={() => set({ from, ...(moneyAllowed(from, d.money) ? {} : { money: 'pre_tax' as const }) })}
+              value={from}
               title={t(`tx.rollover.from.${from}`)}
               desc={t(`tx.rollover.from_desc.${from}`)}
             />

@@ -1,9 +1,10 @@
+import { useEnrollmentDraftStore } from '@/core/store/enrollmentDraftStore'
 import type { TFunction } from 'i18next'
 import type { Deferral } from '@/features/plan/electionsData'
 import { buildActivity } from '../../activityData'
 import { PLAN_LOANS } from '../../planLoans'
 import { buildTimeline, type TrackedTransaction } from '../../tracking/timeline'
-import { TX_PLAN } from '../txData'
+import { txPlan } from '../txData'
 
 /** A request's name as the participant reads it, in their language */
 export function trackedLabel(t: TFunction, tx: TrackedTransaction): string {
@@ -41,7 +42,10 @@ export function buildHistory(opts: {
   const { t, deferral, salary, frequency, tracked, now } = opts
   const rows: HistoryRow[] = []
 
-  for (const a of buildActivity({ deferral, salary, frequency, balance: TX_PLAN.balance, now })) {
+  // A 457(b) they enrolled in has its own paycheck deductions
+  const second = useEnrollmentDraftStore.getState().draftData.secondPlan
+  const secondRate = second?.offered && second.enrolled ? second.rate : undefined
+  for (const a of buildActivity({ deferral, salary, frequency, balance: txPlan().balance, now, secondRate })) {
     rows.push({ id: a.id, at: a.at, group: 'in', label: { key: `tx.center.activity.${a.kind}` }, amount: a.amount, status: 'completed' })
   }
 

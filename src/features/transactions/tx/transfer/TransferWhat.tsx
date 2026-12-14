@@ -15,10 +15,9 @@ export default function TransferWhat() {
       <StepIntro title={t('tx.transfer.what_title')} sub={t('tx.transfer.what_sub')} />
 
       <Panel>
-        <ChoiceGroup label={t('tx.transfer.what_label')}>
+        <ChoiceGroup label={t('tx.transfer.what_label')} value={d.kind} onValueChange={(kind) => set({ kind })}>
           <ChoiceCard
-            selected={d.kind === 'existing'}
-            onSelect={() => set({ kind: 'existing' })}
+            value="existing"
             disabled={!holdings.length}
             title={t('tx.transfer.existing')}
             desc={t('tx.transfer.existing_desc')}
@@ -26,8 +25,7 @@ export default function TransferWhat() {
             asideSub={t('tx.transfer.balance')}
           />
           <ChoiceCard
-            selected={d.kind === 'future'}
-            onSelect={() => set({ kind: 'future' })}
+            value="future"
             title={t('tx.transfer.future')}
             desc={t('tx.transfer.future_desc')}
             aside={t('tx.transfer.funds_count', { count: Object.keys(currentMix).length })}

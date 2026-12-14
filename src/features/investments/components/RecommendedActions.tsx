@@ -5,6 +5,10 @@ import { cn } from '@/lib/cn'
 import { BODY_TEXT, HEADING } from '@/features/enrollment/enrollmentUi'
 import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
 import { SECTION_SUB } from '../invStyles'
+import { getAppDateLocale } from '@/lib/dateLocale'
+import { useRetirementProjection } from '@/features/retirement/useRetirementProjection'
+import { useElectionsStore } from '@/features/plan/electionsStore'
+import { currentMix } from '@/features/transactions/tx/rebalance/rebalanceData'
 
 /** Each suggestion and where its flow lives */
 const ACTIONS = [
@@ -20,6 +24,24 @@ const ACTIONS = [
 function RecommendedActions() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const locale = getAppDateLocale()
+  // Saving 2% more: the same projection as the dashboard and the Retirement Planning card's +2% tab
+  const p = useRetirementProjection()
+  const rate = p.data.contributionPercent
+  const added = Math.max(0, p.outcome({ ratePercent: rate + 2 }).balance - p.current.balance)
+  // How far the furthest fund sits from its target today: the drift the Rebalance flow shows, fund by fund
+  const investment = useElectionsStore((s) => s.investment)
+  const mix = currentMix(investment)
+  const tickers = new Set([...mix.rows.map((r) => r.ticker), ...Object.keys(mix.election)])
+  const drift = Math.round(Math.max(0, ...[...tickers].map((tk) => Math.abs((mix.rows.find((r) => r.ticker === tk)?.currentPct ?? 0) - (mix.election[tk] ?? 0)))))
+  const vars = {
+    drift,
+    from: rate,
+    to: rate + 2,
+    age: p.personalization.retirementAge,
+    amount: `$${(Math.round(added / 1000) * 1000).toLocaleString(locale)}`,
+    short: `$${Math.round(added / 1000).toLocaleString(locale)}K`,
+  }
 
   return (
     <CenterCard noPadding className="flex h-full flex-col overflow-hidden">
@@ -40,9 +62,9 @@ function RecommendedActions() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className={cn('block text-[14px] font-bold', HEADING)}>{t(`investments.reco_${id}_title`)}</span>
-                <span className={cn('mt-0.5 block text-[13px] leading-snug', BODY_TEXT)}>{t(`investments.reco_${id}_desc`)}</span>
+                <span className={cn('mt-0.5 block text-[13px] leading-snug', BODY_TEXT)}>{t(`investments.reco_${id}_desc`, vars)}</span>
                 <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] font-semibold">
-                  <span className="text-emerald-700 dark:text-emerald-300">{t(`investments.reco_${id}_improve`)}</span>
+                  <span className="text-emerald-700 dark:text-emerald-300">{t(`investments.reco_${id}_improve`, vars)}</span>
                   <span className="text-primary dark:text-blue-300">{t(`investments.reco_${id}_cta`)}</span>
                 </span>
               </span>

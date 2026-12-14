@@ -45,8 +45,9 @@ export default function InvestmentsPage() {
     <div className="min-h-screen">
       <div className="w-full pb-6 pt-2 lg:pt-3">
         <div className="mb-4">
-          {/* Title, how the money is spread and the mix as a pie */}
-          <PortfolioHero updated={updatedLabel} />
+          {/* Title, the balance right under it (its details in a tooltip), then how the money is spread with the mix as
+              a pie. It sits above the tabs, so it stays in view on every tab */}
+          <PortfolioHero updated={updatedLabel} snapshot={<PortfolioSnapshot />} />
 
           {/* Tabs as the page's soft chips: Tab reaches the open one, arrows move between them */}
           <div role="tablist" aria-label={t('investments.page_heading')} onKeyDown={onTabKey} className="mt-4 flex flex-wrap gap-2">
@@ -72,11 +73,9 @@ export default function InvestmentsPage() {
           {/* Wide screens pair cards that belong together; phones keep one column in the same order */}
           {tab === 'portfolio' && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <div className="lg:col-span-12">
-                <PortfolioSnapshot />
-              </div>
+              {/* How the portfolio has done comes first; each asset class's returns sit lower down */}
               <div className="min-w-0 lg:col-span-7">
-                <AssetClassPerformance />
+                <PortfolioPerformance />
               </div>
               <div className="min-w-0 lg:col-span-5">
                 <RecommendedActions />
@@ -85,7 +84,7 @@ export default function InvestmentsPage() {
                 <PortfolioInvestmentsTable />
               </div>
               <div className="min-w-0 lg:col-span-5">
-                <PortfolioPerformance />
+                <AssetClassPerformance />
               </div>
               <div className="min-w-0 lg:col-span-7">
                 <RetirementPlanning />

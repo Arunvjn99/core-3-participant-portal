@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useTransactionTracker } from '../../tracking/trackerStore'
 import { ON_FILE, WITHDRAWAL_RULES, trackingRef, usd } from '../txData'
-import { AlertOptIn, CheckRow, NextSteps, Panel, ReviewList, StepActions, StepIntro, type ReviewRow } from '../ui'
+import { AlertOptIn, CheckRow, NextSteps, Panel, ReviewList, StepActions, StepColumns, StepIntro, type ReviewRow } from '../ui'
 import { useTxStep } from '../txStep'
 import { WITHDRAWAL_DESCRIPTION, useWithdrawalDraft } from './withdrawalDraft'
 
@@ -66,25 +66,30 @@ export default function WithdrawalReview() {
     <>
       <StepIntro title={t('tx.withdrawal.review_title')} sub={t('tx.withdrawal.review_sub')} />
 
-      <Panel>
-        <ReviewList rows={rows} />
-      </Panel>
+      <StepColumns
+        aside={
+          <Panel title={t('tx.common.what_next')}>
+            <NextSteps type="withdrawal" method={d.method} />
+          </Panel>
+        }
+        actions={
+          // The confirmation stays right above Submit at every width
+          <div className="lg:mt-4">
+            <CheckRow checked={d.agreed} onChange={(agreed) => set({ agreed })}>
+              {t('tx.withdrawal.agree')}
+            </CheckRow>
+            <StepActions nextLabel={t('tx.common.submit')} disabled={!d.agreed} hint={t('tx.withdrawal.agree_hint')} busy={busy} onNext={submit} />
+          </div>
+        }
+      >
+        <Panel>
+          <ReviewList rows={rows} />
+        </Panel>
 
-      <Panel className="mt-4" title={t('tx.common.what_next')}>
-        <NextSteps type="withdrawal" method={d.method} />
-      </Panel>
-
-      <Panel className="mt-4">
-        <AlertOptIn value={d.alerts} onChange={(alerts) => set({ alerts })} />
-      </Panel>
-
-      <div className="mt-5">
-        <CheckRow checked={d.agreed} onChange={(agreed) => set({ agreed })}>
-          {t('tx.withdrawal.agree')}
-        </CheckRow>
-      </div>
-
-      <StepActions nextLabel={t('tx.common.submit')} disabled={!d.agreed} hint={t('tx.withdrawal.agree_hint')} busy={busy} onNext={submit} />
+        <Panel>
+          <AlertOptIn value={d.alerts} onChange={(alerts) => set({ alerts })} />
+        </Panel>
+      </StepColumns>
     </>
   )
 }

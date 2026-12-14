@@ -1,8 +1,17 @@
-import type { Holding } from './feeSchedule'
+/** A fund the participant holds, at its current value, with its own expense ratio */
+export interface FundHolding {
+  name: string
+  ticker: string
+  value: number
+  /** Fund expense ratio, % per year */
+  expenseRatioPct: number
+}
 
 export interface FeeInputs {
+  /** The participant's Total Balance across every plan */
   balance: number
-  holdings: Holding[]
+  /** Their funds across every plan; these add up to the balance */
+  holdings: FundHolding[]
   admin: { assetBasedPct: number; recordkeepingFlat: number }
   /** One-time fees already charged this year */
   serviceFees: { id: string; type: string; amount: number; at: number }[]
@@ -24,6 +33,8 @@ export interface FundFeeLine {
 export interface FeeReport {
   funds: FundFeeLine[]
   investmentFees: number
+  /** Expense ratio across the funds held, weighted by value, % per year */
+  weightedExpenseRatioPct: number
   adminAssetFee: number
   adminFlatFee: number
   /** Ongoing fees per year: investment + administration */
@@ -42,11 +53,12 @@ const cents = (n: number) => Math.round(n * 100) / 100
 export function computeFeeReport(input: FeeInputs): FeeReport {
   const { balance, holdings, admin, serviceFees } = input
 
-  const lines = holdings.map((h) => {
-    const value = (balance * h.weight) / 100
-    return { name: h.name, ticker: h.ticker, value: cents(value), expenseRatioPct: h.expenseRatioPct, annualCost: cents((value * h.expenseRatioPct) / 100) }
-  })
+  const lines = holdings
+    .filter((h) => h.value > 0)
+    .map((h) => ({ name: h.name, ticker: h.ticker, value: cents(h.value), expenseRatioPct: h.expenseRatioPct, annualCost: cents((h.value * h.expenseRatioPct) / 100) }))
   const investmentFees = cents(lines.reduce((s, l) => s + l.annualCost, 0))
+  const invested = lines.reduce((s, l) => s + l.value, 0)
+  const weightedExpenseRatioPct = invested > 0 ? lines.reduce((s, l) => s + l.value * l.expenseRatioPct, 0) / invested : 0
   const funds: FundFeeLine[] = lines.map((l) => ({
     ...l,
     shareOfFees: investmentFees > 0 ? (l.annualCost / investmentFees) * 100 : 0,
@@ -66,6 +78,7 @@ export function computeFeeReport(input: FeeInputs): FeeReport {
   return {
     funds,
     investmentFees,
+    weightedExpenseRatioPct,
     adminAssetFee,
     adminFlatFee,
     totalAnnual,

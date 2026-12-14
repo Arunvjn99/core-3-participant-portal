@@ -10,7 +10,8 @@ import {
 } from '@/features/enrollment/enrollmentUi'
 import type { AccountType, LinkedAccount } from './linkService'
 import { useOutsideAssetsStore } from './outsideAssetsStore'
-import { ACCOUNT_GROUPS, ASSET_SLICES, PLAN_ACCOUNT, formatMoney, groupOf, summarize, type AccountGroup, type AssetSlice } from './summary'
+import { ACCOUNT_GROUPS, ASSET_SLICES, formatMoney, groupOf, summarize, type AccountGroup, type AssetSlice } from './summary'
+import { useAccounts } from '@/features/portfolio/usePlanAccount'
 import { AddAccountDialog, EditBalanceDialog, RemoveAccountDialog } from './AccountDialogs'
 import { accountName } from './summary'
 
@@ -45,6 +46,8 @@ export default function OutsideAssetsPage() {
   const { t } = useTranslation()
   const locale = getAppDateLocale()
   const accounts = useOutsideAssetsStore((s) => s.accounts)
+  // The plans here, with the same Total Balance the dashboard shows
+  const plan = useAccounts()
 
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<LinkedAccount | null>(null)
@@ -52,7 +55,7 @@ export default function OutsideAssetsPage() {
   /** Read out by screen readers after an add, an update or a removal. */
   const [notice, setNotice] = useState('')
 
-  const summary = useMemo(() => summarize(accounts), [accounts])
+  const summary = useMemo(() => summarize(accounts, plan.balance), [accounts, plan.balance])
   const money = (v: number) => formatMoney(v, locale)
   const shortDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -88,7 +91,7 @@ export default function OutsideAssetsPage() {
                 <div className="min-w-0">
                   <h2 className={CARD_TITLE}>{t('outside_assets.empty.title')}</h2>
                   <p className={cn('mt-1 max-w-xl text-sm leading-relaxed', BODY_TEXT)}>
-                    {t('outside_assets.empty.body', { balance: money(summary.planBalance) })}
+                    {t(plan.plans.length > 1 ? 'outside_assets.empty.body_plans' : 'outside_assets.empty.body', { balance: money(summary.planBalance) })}
                   </p>
                 </div>
               </div>
@@ -166,18 +169,19 @@ export default function OutsideAssetsPage() {
                       <p className={cn('text-sm font-bold tabular-nums', HEADING)}>{money(group.subtotal)}</p>
                     </div>
                     <ul className={cn('mt-1 divide-y', DIVIDE)}>
-                      {group.id === 'retirement' && (
-                        <li className="flex gap-3 py-3.5 last:pb-0">
-                          <IconChip Icon={Briefcase} tone="blue" small />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline justify-between gap-3">
-                              <p className={cn('min-w-0 text-sm font-semibold', HEADING)}>{PLAN_ACCOUNT.name}</p>
-                              <p className={cn('shrink-0 text-sm font-bold tabular-nums', HEADING)}>{money(summary.planBalance)}</p>
+                      {group.id === 'retirement' &&
+                        plan.plans.map((p) => (
+                          <li key={p.id} className="flex gap-3 py-3.5 last:pb-0">
+                            <IconChip Icon={Briefcase} tone="blue" small />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-3">
+                                <p className={cn('min-w-0 text-sm font-semibold', HEADING)}>{p.name}</p>
+                                <p className={cn('shrink-0 text-sm font-bold tabular-nums', HEADING)}>{money(p.balance)}</p>
+                              </div>
+                              <p className={cn('mt-0.5 text-xs', MUTED_TEXT)}>{t('outside_assets.this_plan')}</p>
                             </div>
-                            <p className={cn('mt-0.5 text-xs', MUTED_TEXT)}>{t('outside_assets.this_plan')}</p>
-                          </div>
-                        </li>
-                      )}
+                          </li>
+                        ))}
                       {group.rows.map((a) => {
                         const name = accountName(a, t)
                         return (

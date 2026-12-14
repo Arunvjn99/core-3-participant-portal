@@ -6,76 +6,15 @@ import { LineChart as LineChartIcon, TrendingDown, TrendingUp } from 'lucide-rea
 import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
 import { cn } from '@/lib/cn'
 import { SECTION_SUB, smallChip } from '../invStyles'
+import { PERF_RANGES, performanceSeries, type PerfRange, type PerfRow } from '../performanceSeries'
+import { useElectionsStore } from '@/features/plan/electionsStore'
+import { marketAsOfLabel } from '@/features/plan/planFunds'
+import { allPlanHoldings } from '@/features/portfolio/portfolioData'
+import { useAccounts } from '@/features/portfolio/usePlanAccount'
 
-/** [date, portfolio value, S&P 500 value]; only the change from the first point is shown */
-type Point = [string, number, number]
-
-const WEEKLY: Point[] = [
-  ['2025-12-16', 253.2, 252.9],
-  ['2025-12-23', 254.8, 254.4],
-  ['2025-12-31', 255.7, 255.5],
-  ['2026-01-09', 258.4, 257.6],
-  ['2026-01-16', 261.0, 259.9],
-  ['2026-01-23', 259.2, 258.6],
-  ['2026-01-30', 264.9, 263.4],
-  ['2026-02-06', 267.8, 266.0],
-  ['2026-02-13', 271.5, 269.3],
-  ['2026-02-20', 273.0, 270.8],
-  ['2026-02-27', 276.3, 273.9],
-  ['2026-03-06', 281.2, 278.4],
-  ['2026-03-13', 285.0, 282.0],
-  ['2026-03-16', 287.45, 284.1],
-]
-
-const RANGES: Record<string, Point[]> = {
-  '1M': [
-    ['2026-02-16', 272.0, 270.2],
-    ['2026-02-18', 271.1, 269.6],
-    ['2026-02-20', 273.0, 270.8],
-    ['2026-02-24', 274.4, 272.1],
-    ['2026-02-27', 276.3, 273.9],
-    ['2026-03-03', 278.9, 276.0],
-    ['2026-03-06', 281.2, 278.4],
-    ['2026-03-10', 283.1, 280.1],
-    ['2026-03-13', 285.0, 282.0],
-    ['2026-03-16', 287.45, 284.1],
-  ],
-  '3M': WEEKLY,
-  YTD: WEEKLY.slice(2),
-  '1Y': [
-    ['2025-03-16', 224.0, 226.3],
-    ['2025-04-30', 217.8, 219.0],
-    ['2025-05-30', 228.6, 229.8],
-    ['2025-06-30', 234.9, 235.2],
-    ['2025-07-31', 240.3, 239.6],
-    ['2025-08-29', 238.1, 237.4],
-    ['2025-09-30', 244.7, 243.5],
-    ['2025-10-31', 249.2, 247.0],
-    ['2025-11-28', 251.6, 249.6],
-    ['2025-12-31', 255.7, 255.5],
-    ['2026-01-30', 264.9, 263.4],
-    ['2026-02-27', 276.3, 273.9],
-    ['2026-03-16', 287.45, 284.1],
-  ],
-  '5Y': [
-    ['2021-03-16', 100, 100],
-    ['2021-09-30', 108.2, 110.6],
-    ['2022-03-31', 104.9, 106.8],
-    ['2022-09-30', 91.3, 92.4],
-    ['2023-03-31', 99.6, 101.5],
-    ['2023-09-29', 104.8, 108.7],
-    ['2024-03-28', 121.5, 128.4],
-    ['2024-09-30', 129.8, 138.2],
-    ['2025-03-16', 126.6, 136.5],
-    ['2025-09-30', 138.3, 146.9],
-    ['2026-03-16', 162.5, 171.4],
-  ],
-}
-
-const RANGE_KEYS = Object.keys(RANGES)
 const TICK_FILL = '#94a3b8' // muted ink that reads on light and dark (Recharts needs a literal)
 
-type Row = { date: string; portfolio: number; benchmark: number }
+type Row = PerfRow
 
 /** Round tick values that always include 0, the start of the period. A small dip below 0
  *  gets just enough room to show, not a whole empty band down to the next round number. */
@@ -92,9 +31,10 @@ function niceScale(values: number[]) {
   return { domain: [min, max] as [number, number], ticks }
 }
 
-/** Four evenly spaced dates, or one per year on the five year view */
+/** Four evenly spaced dates, or the first point of each new year on the five year view */
 function pickTicks(rows: Row[], range: string) {
-  if (range === '5Y') return rows.filter((r) => r.date.slice(5, 7) === '03').map((r) => r.date)
+  // Five years: each year's label where that year begins, as a time axis reads
+  if (range === '5Y') return rows.filter((r, i) => i > 0 && r.date.slice(0, 4) !== rows[i - 1].date.slice(0, 4)).map((r) => r.date)
   const last = rows.length - 1
   return [0, 1, 2, 3].map((i) => rows[Math.round((i * last) / 3)].date)
 }
@@ -105,13 +45,15 @@ function PortfolioPerformance() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const reduce = useReducedMotion()
-  const [range, setRange] = useState('1Y')
+  const [range, setRange] = useState<PerfRange>('1Y')
 
-  const rows = useMemo<Row[]>(() => {
-    const pts = RANGES[range]
-    const [, p0, b0] = pts[0]
-    return pts.map(([date, p, b]) => ({ date, portfolio: Math.round((p / p0 - 1) * 1000) / 10, benchmark: Math.round((b / b0 - 1) * 1000) / 10 }))
-  }, [range])
+  // The participant's own funds across every plan, the same holdings as the table below and the Total Balance above;
+  // they change when the investment election or a plan's balance does
+  const election = useElectionsStore((s) => s.investment)
+  const total = useAccounts().balance
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const byRange = useMemo(() => performanceSeries(allPlanHoldings(election)), [election, total])
+  const rows = byRange[range]
 
   const fmt = useMemo(() => {
     const pct1 = new Intl.NumberFormat(lang, { style: 'percent', signDisplay: 'exceptZero', minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -146,10 +88,10 @@ function PortfolioPerformance() {
   return (
     <CenterCard className="flex h-full flex-col">
       <CenterCardHeader Icon={LineChartIcon} title={t('investments.performance_title')} />
-      <p className={SECTION_SUB}>{t('investments.performance_subtitle')}</p>
+      <p className={SECTION_SUB}>{t('investments.performance_subtitle', { date: marketAsOfLabel(lang) })}</p>
 
       <div role="radiogroup" aria-label={t('investments.performance_range')} className="mb-4 flex flex-wrap gap-1.5">
-        {RANGE_KEYS.map((key) => (
+        {PERF_RANGES.map((key) => (
           <button key={key} type="button" role="radio" aria-checked={range === key} onClick={() => setRange(key)} className={smallChip(range === key)}>
             {key}
           </button>
@@ -180,6 +122,12 @@ function PortfolioPerformance() {
                 </span>
               )}
             </dd>
+            {/* Five years also as a yearly rate: the figure Asset Class Performance shows for 5Y */}
+            {range === '5Y' && (
+              <dd className="mt-0.5 text-[12px] text-slate-500 tabular-nums dark:text-slate-400">
+                {t('investments.performance_per_year', { pct: fmt.pct1.format(((1 + s.value / 100) ** (1 / 5) - 1)) })}
+              </dd>
+            )}
           </div>
         ))}
       </dl>
@@ -202,7 +150,7 @@ function PortfolioPerformance() {
               tickLine={false}
               height={26}
               tick={({ x, y, payload, index }) => (
-                <text x={Number(x)} y={Number(y) + 12} fill={TICK_FILL} fontSize={11} textAnchor={index === 0 ? 'start' : index === ticks.length - 1 ? 'end' : 'middle'}>
+                <text x={Number(x)} y={Number(y) + 12} fill={TICK_FILL} fontSize={11} textAnchor={range === '5Y' ? 'middle' : index === 0 ? 'start' : index === ticks.length - 1 ? 'end' : 'middle'}>
                   {tickLabel(String(payload.value))}
                 </text>
               )}

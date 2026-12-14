@@ -3,13 +3,18 @@
  * same score in the same colours: above 70 is on track (green), 50 to 70 needs attention (amber), under 50 is off
  * track (red). Each band has soft ring shades (close together, so a full ring shows no visible join at the top),
  * a faint track and its status pill.
+ *
+ * Contrast (WCAG 2.2 AA): the dark ring shades are light enough to stand out on the dark card; on white they would
+ * be too faint, so the light theme has its own deeper shades, each at least 3:1 against both the white card and the
+ * empty track. The pill text uses the theme's status text colour, at least 4.5:1 on the pill in both themes.
  */
 export const READINESS_BANDS = {
   good: {
     labelKey: 'dashboard.onTrack',
     ring: ['#8FD5A9', '#72C796', '#5DBA86'],
+    ringLight: ['#36996A', '#2E8C60', '#278557'],
     track: { light: 'rgba(77,175,122,0.13)', dark: 'rgba(111,199,147,0.16)' },
-    pill: 'bg-status-success-bg text-status-success',
+    pill: 'bg-status-success-bg text-[var(--status-success-text)]',
     panel: 'bg-emerald-50/60 ring-emerald-100/80 dark:bg-emerald-500/10 dark:ring-emerald-400/15',
     accent: 'text-emerald-600 dark:text-emerald-300',
     dot: 'bg-status-success',
@@ -17,8 +22,9 @@ export const READINESS_BANDS = {
   fair: {
     labelKey: 'postDashboard.status_needs_attention',
     ring: ['#F2CF8A', '#EBBE6C', '#E2AE55'],
+    ringLight: ['#B97A18', '#B0720C', '#A86C0E'],
     track: { light: 'rgba(221,162,74,0.15)', dark: 'rgba(237,190,106,0.16)' },
-    pill: 'bg-status-warning-bg text-status-warning',
+    pill: 'bg-status-warning-bg text-[var(--status-warning-text)]',
     panel: 'bg-amber-50/60 ring-amber-100/80 dark:bg-amber-500/10 dark:ring-amber-400/15',
     accent: 'text-amber-600 dark:text-amber-300',
     dot: 'bg-status-warning',
@@ -26,8 +32,9 @@ export const READINESS_BANDS = {
   low: {
     labelKey: 'postDashboard.status_off_track',
     ring: ['#EFAAAA', '#E79393', '#DE7F7F'],
+    ringLight: ['#D06060', '#C55252', '#B94444'],
     track: { light: 'rgba(217,115,115,0.13)', dark: 'rgba(233,147,147,0.16)' },
-    pill: 'bg-status-danger-bg text-status-danger',
+    pill: 'bg-status-danger-bg text-[var(--status-danger-text)]',
     panel: 'bg-rose-50/60 ring-rose-100/80 dark:bg-rose-500/10 dark:ring-rose-400/15',
     accent: 'text-rose-600 dark:text-rose-300',
     dot: 'bg-status-danger',

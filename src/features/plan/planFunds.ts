@@ -1,17 +1,25 @@
 import { fundCatalog } from '@/features/enrollment/investmentCatalog'
 import { SDB_FUNDS } from './sdbFunds'
+import { FUND_MARKET, MARKET_AS_OF, SP500_RETURNS } from './marketData'
 
 /**
- * Plan investment lineup with performance and fee columns.
- * SAMPLE DATA for demonstration: returns, benchmarks and fees are illustrative, not real fund data.
- * Fund names, tickers, asset classes and expense ratios come from the shared fund catalogue.
+ * Plan investment lineup with performance and fee columns. Returns are the funds' real trailing returns from the market
+ * data (marketData.ts, as of MARKET_AS_OF). Fund names, tickers, asset classes and expense ratios come from the shared
+ * fund catalogue.
  */
+
+/** Trailing total returns in %, dividends and capital gains reinvested; three years and longer are yearly averages */
 export interface Returns {
+  m1: number
+  m3: number
+  m6: number
   ytd: number
   y1: number
+  y3: number
   y5: number
   y10: number
-  sinceInception: number
+  /** Yearly average since the fund started; none for a benchmark measured over a shorter history */
+  sinceInception: number | null
 }
 
 export interface PlanFund {
@@ -28,30 +36,32 @@ export interface PlanFund {
   benchmark: { name: string; returns: Returns }
 }
 
-const SP500 = { name: 'S&P 500 Index', returns: { ytd: 9.1, y1: 15.1, y5: 14.18, y10: 12.4, sinceInception: 11.2 } }
-const AGG = { name: 'Bloomberg U.S. Aggregate Bond', returns: { ytd: 3.4, y1: 5.32, y5: 1.04, y10: 2.28, sinceInception: 4.2 } }
-const INTL = { name: 'MSCI ACWI ex-USA', returns: { ytd: 6.2, y1: 11.4, y5: 6.1, y10: 5.0, sinceInception: 5.6 } }
-const REIT = { name: 'MSCI US REIT', returns: { ytd: 4.1, y1: 7.5, y5: 5.2, y10: 6.0, sinceInception: 7.1 } }
-const MID = { name: 'S&P MidCap 400', returns: { ytd: 7.9, y1: 13.2, y5: 10.4, y10: 9.6, sinceInception: 10.1 } }
-const GROWTH = { name: 'Russell 1000 Growth', returns: { ytd: 11.5, y1: 19.0, y5: 16.1, y10: 14.1, sinceInception: 12.2 } }
-const SMALL = { name: 'Russell 2000 Growth', returns: { ytd: 8.4, y1: 12.3, y5: 8.2, y10: 8.5, sinceInception: 9.0 } }
-const EM = { name: 'MSCI Emerging Markets', returns: { ytd: 7.0, y1: 10.1, y5: 3.9, y10: 3.7, sinceInception: 4.4 } }
+/** The market data's date, written the participant's way: Dec 11, 2026 */
+export const marketAsOfLabel = (locale: string, month: 'short' | 'long' = 'short') =>
+  new Date(`${MARKET_AS_OF}T12:00:00`).toLocaleDateString(locale, { month, day: 'numeric', year: 'numeric' })
 
-const META: Record<string, Omit<PlanFund, 'ticker' | 'name' | 'expenseRatioPct' | 'assetClass'> & { assetClass: PlanFund['assetClass'] }> = {
-  VTSAX: { category: 'Large Cap Blend', assetClass: 'U.S. Equity', cusip: '922908728', shareholderFeePct: 0, returns: { ytd: 8.62, y1: 14.82, y5: 13.91, y10: 11.87, sinceInception: 10.74 }, benchmark: SP500 },
-  VIMAX: { category: 'Mid Cap Blend', assetClass: 'U.S. Equity', cusip: '922908645', shareholderFeePct: 0, returns: { ytd: 7.7, y1: 12.9, y5: 10.1, y10: 9.3, sinceInception: 9.9 }, benchmark: MID },
-  VIGAX: { category: 'Large Cap Growth', assetClass: 'U.S. Equity', cusip: '921910501', shareholderFeePct: 0, returns: { ytd: 11.2, y1: 18.6, y5: 15.8, y10: 13.8, sinceInception: 12.0 }, benchmark: GROWTH },
-  VSGAX: { category: 'Small Cap Growth', assetClass: 'U.S. Equity', cusip: '922908488', shareholderFeePct: 0, returns: { ytd: 8.1, y1: 11.9, y5: 8.0, y10: 8.3, sinceInception: 8.8 }, benchmark: SMALL },
-  VBTLX: { category: 'Intermediate Bond', assetClass: 'Taxable Bond', cusip: '921937835', shareholderFeePct: 0, returns: { ytd: 3.12, y1: 5.18, y5: 0.86, y10: 2.14, sinceInception: 4.02 }, benchmark: AGG },
-  PONAX: { category: 'Multisector Bond', assetClass: 'Taxable Bond', cusip: '722005667', shareholderFeePct: 0, returns: { ytd: 4.3, y1: 6.4, y5: 2.1, y10: 3.2, sinceInception: 5.3 }, benchmark: AGG },
-  VWIGX: { category: 'Foreign Large Growth', assetClass: 'International Equity', cusip: '921910204', shareholderFeePct: 0, returns: { ytd: 5.9, y1: 10.7, y5: 5.8, y10: 5.1, sinceInception: 6.0 }, benchmark: INTL },
-  VEMAX: { category: 'Emerging Markets', assetClass: 'International Equity', cusip: '922042858', shareholderFeePct: 0, returns: { ytd: 6.6, y1: 9.8, y5: 3.7, y10: 3.5, sinceInception: 4.2 }, benchmark: EM },
-  VGSLX: { category: 'Real Estate', assetClass: 'Real Estate', cusip: '922908553', shareholderFeePct: 0, returns: { ytd: 3.9, y1: 7.2, y5: 5.0, y10: 5.8, sinceInception: 6.9 }, benchmark: REIT },
+/** The S&P 500, the benchmark the Investments page compares the portfolio with */
+export const SP500 = { name: 'S&P 500 Index', returns: SP500_RETURNS }
+
+/** What each plan fund is, and the index it is measured against; its returns come from the market data */
+const META: Record<string, { category: string; assetClass: PlanFund['assetClass']; cusip: string; shareholderFeePct: number; benchmark: string }> = {
+  VTSAX: { category: 'Large Cap Blend', assetClass: 'U.S. Equity', cusip: '922908728', shareholderFeePct: 0, benchmark: 'S&P 500 Index' },
+  VIMAX: { category: 'Mid Cap Blend', assetClass: 'U.S. Equity', cusip: '922908645', shareholderFeePct: 0, benchmark: 'S&P MidCap 400' },
+  VIGAX: { category: 'Large Cap Growth', assetClass: 'U.S. Equity', cusip: '921910501', shareholderFeePct: 0, benchmark: 'Russell 1000 Growth' },
+  VSGAX: { category: 'Small Cap Growth', assetClass: 'U.S. Equity', cusip: '922908488', shareholderFeePct: 0, benchmark: 'Russell 2000 Growth' },
+  VBTLX: { category: 'Intermediate Bond', assetClass: 'Taxable Bond', cusip: '921937835', shareholderFeePct: 0, benchmark: 'Bloomberg U.S. Aggregate Bond' },
+  PONAX: { category: 'Multisector Bond', assetClass: 'Taxable Bond', cusip: '722005667', shareholderFeePct: 0, benchmark: 'Bloomberg U.S. Aggregate Bond' },
+  VWIGX: { category: 'Foreign Large Growth', assetClass: 'International Equity', cusip: '921910204', shareholderFeePct: 0, benchmark: 'MSCI ACWI ex-USA' },
+  VEMAX: { category: 'Emerging Markets', assetClass: 'International Equity', cusip: '922042858', shareholderFeePct: 0, benchmark: 'MSCI Emerging Markets' },
+  VGSLX: { category: 'Real Estate', assetClass: 'Real Estate', cusip: '922908553', shareholderFeePct: 0, benchmark: 'MSCI US IMI Real Estate 25/50' },
 }
 
 export const PLAN_FUNDS: PlanFund[] = fundCatalog.flatMap((f) => {
   const m = META[f.ticker]
-  return m ? [{ ticker: f.ticker, name: f.name, expenseRatioPct: parseFloat(f.expense), ...m }] : []
+  const market = FUND_MARKET[f.ticker]
+  if (!m || !market) return []
+  const { benchmark, ...rest } = m
+  return [{ ticker: f.ticker, name: f.name, expenseRatioPct: parseFloat(f.expense), ...rest, returns: market.returns, benchmark: { name: benchmark, returns: market.benchmark } }]
 })
 
 export const ASSET_CLASSES = Array.from(new Set(PLAN_FUNDS.map((f) => f.assetClass)))

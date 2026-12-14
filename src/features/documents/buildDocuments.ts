@@ -1,3 +1,4 @@
+import { participantAccounts } from '@/features/portfolio/portfolioData'
 import type { TFunction } from 'i18next'
 import type { TrackedTransaction } from '@/features/transactions/tracking/timeline'
 
@@ -20,17 +21,15 @@ export type DocType =
 /** Types offered in the Document type filter. */
 export const DOC_TYPES: DocType[] = ['annual_fee', 'quarterly_fee', 'spd', 'enrollment_notice', 'fee_change_notice', 'plan_document', 'statement', 'tax_form', 'confirmation', 'plan_notice']
 
-export const DOC_PLANS = [
-  { id: '401k', name: 'Savings and Retirement 401(k) Plan', planId: '124542' },
-  { id: 'profit-sharing', name: 'Profit Sharing and Employee Ownership Plan', planId: '124890' },
-] as const
+/** The plans documents are kept for: the participant's 401(k), and the 457(b) once they enroll in it */
+export const docPlans = () => participantAccounts().plans.map((p) => ({ id: p.id, name: p.name, planId: p.planId }))
 
 export interface DocumentItem {
   /** Stable id — also used for the "opened" state */
   id: string
   category: DocCategory
   type: DocType
-  planId: (typeof DOC_PLANS)[number]['id']
+  planId: string
   /** Publication date (ms) */
   at: number
   render: (t: TFunction) => { title: string; description: string }
@@ -62,7 +61,8 @@ function statements(now: number): DocumentItem[] {
     if (published > now) continue
     quarters += 1
     const label = { q: q + 1, year }
-    for (const plan of DOC_PLANS) {
+    const plans = docPlans()
+    for (const plan of plans) {
       out.push({
         id: `stmt:${plan.id}:${year}-Q${q + 1}`,
         category: 'statements',
@@ -70,7 +70,7 @@ function statements(now: number): DocumentItem[] {
         planId: plan.id,
         at: published,
         render: (t) => ({
-          title: t('documents.item.statement', label) + (DOC_PLANS.length > 1 ? ` · ${plan.planId}` : ''),
+          title: t('documents.item.statement', label) + (plans.length > 1 ? ` · ${plan.planId}` : ''),
           description: t('documents.item.statement_desc'),
         }),
       })

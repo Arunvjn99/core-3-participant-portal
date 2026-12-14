@@ -19,12 +19,16 @@ export function ReadinessRing({ score, className }: { score: number; className?:
   const band = READINESS_BANDS[readinessBandOf(shown)]
   // useId adds characters that break url(#…), so keep letters, digits and dashes only
   const ringId = `ring-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  // Soft shades of the band's colour run round the ring; a full ring is one even shade, so there is no join at the top
+  // Soft shades of the band's colour run round the ring (deeper ones on white, so the ring keeps 3:1 contrast);
+  // a full ring is one even shade, so there is no join at the top
   const full = shown >= 100
-  const segments = useMemo(() => ringArcs(full ? [band.ring[1], band.ring[1]] : band.ring), [band, full])
+  const stops = isDark ? band.ring : band.ringLight
+  const segments = useMemo(() => ringArcs(full ? [stops[1], stops[1]] : stops), [stops, full])
 
   return (
-    <div className={`relative h-[148px] w-[148px] shrink-0 ${className ?? ''}`} role="img" aria-label={`${t('dashboard.readinessScore')}: ${shown}/100, ${t(band.labelKey)}`}>
+    // Read out as "Readiness Score: 86 out of 100". The status (On Track…) isn't repeated here, as the ReadinessStatus
+    // pill always sits beside the ring and is read next
+    <div className={`relative h-[148px] w-[148px] shrink-0 ${className ?? ''}`} role="img" aria-label={t('postDashboard.readiness_aria', { score: shown })}>
       <svg viewBox={`0 0 ${RING_BOX} ${RING_BOX}`} className="block h-full w-full overflow-visible" aria-hidden>
         <defs>
           {/* Reveals the coloured ring up to the score; animates on load and whenever the score changes */}

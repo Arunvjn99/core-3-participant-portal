@@ -31,11 +31,17 @@ const saveOwnOnce = () => {
 /** Sets the profile, enrollment status and opt-out to match a participant */
 const apply = (p: DemoPersona) => {
   useProfileStore.setState((s) => ({ personal: { ...s.personal, firstName: p.firstName, lastName: p.lastName, email: p.email, dob: p.dob } }))
+  // Their age from their birth date, so readiness, projections and withdrawal rules use it, as enrollment does
+  const [birthYear, birthMonth, birthDay] = p.dob.split('-').map(Number)
+  const now = new Date()
+  const beforeBirthday = now.getMonth() + 1 < birthMonth || (now.getMonth() + 1 === birthMonth && now.getDate() < birthDay)
+  const currentAge = now.getFullYear() - birthYear - (beforeBirthday ? 1 : 0)
   useEnrollmentDraftStore.setState((s) => ({
     enrollmentStatus: isEnrolledStatus(p.status) ? 'complete' : 'none',
     draftData: {
       ...s.draftData,
       savings: { ...(s.draftData.savings ?? {}), salary: p.salary },
+      personalization: { ...(s.draftData.personalization ?? {}), currentAge },
       // Enrolled participants save at their own rate; auto-enrollment puts it all in Pre-Tax
       // The 457(b) only for two-plan participants; everyone else has no second plan
       secondPlan: p.twoPlans ? { offered: true, enrolled: true, rate: p.secondRate ?? 3, balance: p.secondBalance ?? 0 } : undefined,
@@ -45,7 +51,11 @@ const apply = (p: DemoPersona) => {
       }),
     },
   }))
-  useElectionsStore.setState({ optedOut: p.status === 'opted_out' })
+  // The plan record carries the same rate, so Manage Plan, transactions and the assistant agree with the dashboard
+  useElectionsStore.setState((s) => ({
+    optedOut: p.status === 'opted_out',
+    ...(p.rate !== undefined && { deferral: { ...s.deferral, unit: 'percent' as const, preTax: p.rate, roth: 0, afterTax: 0, usePlanRate: false } }),
+  }))
 }
 
 export const useDemoStore = create<DemoState>()(

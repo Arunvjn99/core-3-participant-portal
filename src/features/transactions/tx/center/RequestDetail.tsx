@@ -8,7 +8,7 @@ import { useNow } from '@/lib/useNow'
 import { BODY_TEXT, HEADING, MUTED_TEXT, PILL_PRIMARY, PILL_SECONDARY, TEXT_LINK } from '@/features/enrollment/enrollmentUi'
 import { useTransactionTracker } from '../../tracking/trackerStore'
 import { buildTimeline, type TrackedTransaction } from '../../tracking/timeline'
-import { ON_FILE, TX_PLAN, txDate, usd } from '../txData'
+import { ON_FILE, txDate, txPlan, usd } from '../txData'
 import { trackedLabel } from './centerData'
 import { CenterCard, ConfirmLine, StatusPill } from './centerParts'
 
@@ -96,7 +96,7 @@ export default function RequestDetail() {
               {status.text}
             </StatusPill>
           </div>
-          <p className={cn('mt-1 text-[15px]', BODY_TEXT)}>{[tx.amount != null ? label : null, payout?.short ?? TX_PLAN.name].filter(Boolean).join(' · ')}</p>
+          <p className={cn('mt-1 text-[15px]', BODY_TEXT)}>{[tx.amount != null ? label : null, payout?.short ?? txPlan().name].filter(Boolean).join(' · ')}</p>
         </div>
         {canCancel && !confirming && (
           <button type="button" onClick={() => setConfirming(true)} className={cn(PILL_SECONDARY, 'h-10 px-5 text-[14px]')}>
@@ -157,7 +157,7 @@ export default function RequestDetail() {
             <Fact label={t('tx.center.d_submitted')}>{txDate(tx.submittedAt)}</Fact>
             <Fact label={endLabel}>{endDate}</Fact>
             <Fact label={t('tx.common.alerts_title')}>{channels.length > 0 ? channels.join(t('tx.common.and')) : t('tx.center.d_alerts_off')}</Fact>
-            <Fact label={t('tx.center.d_plan')}>{TX_PLAN.name}</Fact>
+            <Fact label={t('tx.center.d_plan')}>{txPlan().name}</Fact>
           </dl>
           <p className={cn('mt-5 border-t border-slate-200/80 pt-4 text-[13px] dark:border-white/10', BODY_TEXT)}>
             {t('tx.center.d_help')}{' '}

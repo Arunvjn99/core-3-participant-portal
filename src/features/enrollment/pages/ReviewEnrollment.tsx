@@ -6,6 +6,10 @@ import { useEnrollmentDraftStore } from '@/core/store/enrollmentDraftStore'
 import { ROUTES } from '@/lib/constants'
 import { useEnrollmentSave } from '@/core/hooks/useEnrollmentSave'
 import { useElectionsStore } from '@/features/plan/electionsStore'
+import type { RiskStyle } from '@/features/plan/electionsData'
+
+/** The plan record's name for each risk level, as one-click enrollment maps it */
+const RISK_STYLE: Record<'conservative' | 'balanced' | 'growth' | 'aggressive', RiskStyle> = { conservative: 'conservative', balanced: 'moderate', growth: 'aggressive', aggressive: 'aggressive' }
 import { AnimatedPage } from '@/design-system/motion/AnimatedPage'
 import { LEGAL } from '@/lib/constants'
 import { getAppDateLocale } from '@/lib/dateLocale'
@@ -123,7 +127,8 @@ export default function ReviewEnrollment() {
       // Whatever rounding leaves goes to after-tax, so the three rates add back up to the chosen percent
       afterTaxRate: split.afterTax > 0 ? Math.round((data.contributionPercent - preTaxRate - rothRate) * 100) / 100 : 0,
       autoIncrease: { enabled: data.autoIncrease, amount: data.autoIncreaseAmount, max: data.autoIncreaseMax },
-      mode: data.customAllocation ? 'own' : 'plan_selected',
+      mode: data.customAllocation ? 'own' : data.riskLevel === 'balanced' ? 'plan_selected' : 'risk_style',
+      ...(!data.customAllocation && data.riskLevel !== 'balanced' && { riskStyle: RISK_STYLE[data.riskLevel] }),
       risk: data.riskLevel,
       ...(data.customAllocation ? { allocation: data.customAllocation } : {}),
     })

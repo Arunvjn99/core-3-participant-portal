@@ -2,7 +2,8 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useElectionsStore } from '@/features/plan/electionsStore'
-import { PERIODS, allHoldings, byAssetClass, weightedReturn, type Period } from './portfolioData'
+import { PERIODS, allPlanHoldings, byAssetClass, weightedReturn, type Period } from './portfolioData'
+import { useAccounts } from './usePlanAccount'
 import { BarChart3 } from 'lucide-react'
 import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
 import { smallChip } from '@/features/investments/invStyles'
@@ -16,6 +17,24 @@ const onNarrowChange = (cb: () => void) => {
   return () => m.removeEventListener('change', cb)
 }
 
+/**
+ * A bar's name under the bar, split across two lines ("International" over "Equity"), so five names fit side by side
+ * in a half-width card without running into each other
+ */
+function TwoLineTick({ x, y, payload }: { x?: number; y?: number; payload?: { value: string } }) {
+  const words = String(payload?.value ?? '').split(' ')
+  const lines = words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : words
+  return (
+    <text x={x} y={y} textAnchor="middle" fontSize={12} fill="var(--text-secondary, #6b7280)">
+      {lines.map((line, i) => (
+        <tspan key={line} x={x} dy={i === 0 ? 12 : 14}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  )
+}
+
 /** Return by asset class for a chosen period, with show/hide checkboxes. Sample data. */
 export function AssetClassPerformance() {
   const { t } = useTranslation()
@@ -23,7 +42,10 @@ export function AssetClassPerformance() {
   const [period, setPeriod] = useState<Period>('YTD')
   const narrow = useSyncExternalStore(onNarrowChange, () => window.matchMedia(NARROW).matches, () => false)
 
-  const groups = useMemo(() => byAssetClass(allHoldings(election)), [election])
+  // Every plan's funds, the same money as the Total Balance at the top of the page
+  const total = useAccounts().balance
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => byAssetClass(allPlanHoldings(election)), [election, total])
   const allHoldingsList = useMemo(() => groups.flatMap((g) => g.holdings), [groups])
   const [hidden, setHidden] = useState<string[]>([])
 
@@ -71,7 +93,7 @@ export function AssetClassPerformance() {
           <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 260 }}>
             <BarChart data={shown} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-default, #e5e7eb)" />
-              <XAxis dataKey="label" tick={narrow ? false : { fontSize: 12, fill: 'var(--text-secondary, #6b7280)' }} height={narrow ? 8 : 30} tickLine={false} axisLine={false} interval={0} />
+              <XAxis dataKey="label" tick={narrow ? false : <TwoLineTick />} height={narrow ? 8 : 38} tickLine={false} axisLine={false} interval={0} />
               <YAxis tickFormatter={(v: number) => `${v.toFixed(0)}%`} tick={{ fontSize: 12, fill: 'var(--text-secondary, #6b7280)' }} tickLine={false} axisLine={false} width={44} />
               <Tooltip formatter={(v) => [`${Number(v).toFixed(2)}%`, t('portfolio.perf.return')]} />
               <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={72}>
@@ -91,7 +113,6 @@ export function AssetClassPerformance() {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{t('portfolio.sample_note')}</p>
     </CenterCard>
   )
 }

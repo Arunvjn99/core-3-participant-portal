@@ -1,42 +1,26 @@
-import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Banknote, HandCoins, Wallet, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import { BODY_TEXT, DIVIDE, HEADING, MUTED_TEXT, PILL_SECONDARY, TEXT_LINK } from '@/features/enrollment/enrollmentUi'
-import { LEAVING_OPTIONS, LOAN_RULES, PAYOUT_DAYS, loanAvailability, separationAvailable, usd, withdrawalOptions, withdrawalTaxes } from '../txData'
+import { BODY_TEXT, HEADING, MUTED_TEXT, PILL_SECONDARY, TEXT_LINK } from '@/features/enrollment/enrollmentUi'
+import { LOAN_RULES, loanAvailability, usd, withdrawalOptions } from '../txData'
 import { useParticipantAge } from '../txFlowStore'
-import { toggleChip } from '../txStyles'
 import { CenterCard, CenterCardHeader } from './centerParts'
-
-type Situation = 'working' | 'leaving'
+import { openAssistant } from '@/features/loan-assistant/openAssistant'
 
 /**
- * Loan and withdrawal side by side for someone still working, each with what it is in one line and how much is
- * available; switch to Leaving for what happens to the account after the last day, with the time and cost of each.
- * Both start buttons are white secondary buttons: nothing on the page competes with them. It leads the Loans and Withdrawals page.
+ * Loan and withdrawal as two cards of their own, each with what it is in one line and how much is available. Each
+ * card's button opens Ask CORE AI with that task loaded; a link beside it opens the form to do it on your own.
+ * Every button is a white secondary button: nothing on the page competes with them. It leads the Loans and Withdrawals page.
  */
 export function TakeMoneyOut() {
   const { t } = useTranslation()
-  const [situation, setSituation] = useState<Situation>('working')
-
   return (
-    <CenterCard tone="green">
-      <CenterCardHeader
-        Icon={Wallet}
-        title={t('tx.center.out_title')}
-        right={
-          <div role="radiogroup" aria-label={t('tx.center.situation')} className="flex gap-1.5">
-            {(['working', 'leaving'] as const).map((s) => (
-              <button key={s} type="button" role="radio" aria-checked={situation === s} onClick={() => setSituation(s)} className={toggleChip(situation === s)}>
-                {t(`tx.center.situation_${s}`)}
-              </button>
-            ))}
-          </div>
-        }
-      />
-      {situation === 'working' ? <Working /> : <Leaving />}
-    </CenterCard>
+    <section aria-label={t('tx.center.out_title')} className="grid gap-4">
+      <CenterCardHeader Icon={Wallet} title={t('tx.center.out_title')} className="mb-0 px-1" />
+      <Working />
+    </section>
   )
 }
 
@@ -48,7 +32,7 @@ function Working() {
   const withdrawMax = useMemo(() => Math.max(0, ...withdrawalOptions(age).filter((o) => o.eligible).map((o) => o.max)), [age])
 
   return (
-    <div className={cn('grid divide-y md:grid-cols-2 md:divide-x md:divide-y-0', DIVIDE)}>
+    <div className="grid gap-4 md:grid-cols-2">
       <Option
         Icon={HandCoins}
         title={t('tx.center.loan_title')}
@@ -57,7 +41,8 @@ function Working() {
         figure={usd(loan.available)}
         figureSub={t('tx.center.loan_sub', { rate: LOAN_RULES.ratePct, open: loan.openLoans, max: loan.maxLoans })}
         cta={t('tx.center.loan_cta')}
-        onStart={() => navigate('/transactions/loan')}
+        onStart={() => openAssistant('loan')}
+        onManual={() => navigate('/transactions/loan')}
         disabledNote={loan.canBorrow ? null : t('tx.center.loan_unavailable')}
       />
       <Option
@@ -68,7 +53,8 @@ function Working() {
         figure={usd(withdrawMax)}
         figureSub={t('tx.center.withdraw_sub')}
         cta={t('tx.center.withdraw_cta')}
-        onStart={() => navigate('/transactions/withdrawal')}
+        onStart={() => openAssistant('withdrawal')}
+        onManual={() => navigate('/transactions/withdrawal')}
       />
     </div>
   )
@@ -83,6 +69,7 @@ function Option({
   figureSub,
   cta,
   onStart,
+  onManual,
   disabledNote,
 }: {
   Icon: LucideIcon
@@ -93,10 +80,12 @@ function Option({
   figureSub: string
   cta: string
   onStart: () => void
+  onManual: () => void
   disabledNote?: string | null
 }) {
+  const { t } = useTranslation()
   return (
-    <div className="flex flex-col py-5 first:pt-0 last:pb-0 md:py-0 md:first:pr-6 md:last:pl-6">
+    <CenterCard tone="green" className="flex flex-col">
       <div className="flex items-center gap-2.5">
         <span
           aria-hidden
@@ -107,77 +96,22 @@ function Option({
         <h3 className={cn('text-[15px] font-bold', HEADING)}>{title}</h3>
       </div>
       <p className={cn('mt-2 text-[13px] leading-snug', BODY_TEXT)}>{line}</p>
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-3 pt-4">
-        <div>
-          <p className={cn('text-[12px]', MUTED_TEXT)}>{figureLabel}</p>
-          <p className={cn('text-[24px] font-bold leading-tight tracking-tight tabular-nums', HEADING)}>{figure}</p>
-          <p className={cn('text-[12px]', MUTED_TEXT)}>{figureSub}</p>
+      <div className="mt-auto pt-4">
+        <p className={cn('text-[12px]', MUTED_TEXT)}>{figureLabel}</p>
+        <p className={cn('text-[24px] font-bold leading-tight tracking-tight tabular-nums', HEADING)}>{figure}</p>
+        <p className={cn('text-[12px]', MUTED_TEXT)}>{figureSub}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" onClick={onStart} disabled={!!disabledNote} className={cn(PILL_SECONDARY, 'h-10 px-5')}>
+            {cta}
+          </button>
+          {!disabledNote && (
+            <button type="button" onClick={onManual} aria-label={t('assist.card.manual_aria', { task: title })} className={cn(TEXT_LINK, 'text-[13px]')}>
+              {t('assist.card.manual')}
+            </button>
+          )}
         </div>
-        <button type="button" onClick={onStart} disabled={!!disabledNote} className={cn(PILL_SECONDARY, 'h-10 px-5')}>
-          {cta}
-        </button>
       </div>
       {disabledNote && <p className={cn('mt-3 text-[12px]', MUTED_TEXT)}>{disabledNote}</p>}
-    </div>
-  )
-}
-
-const LEAVING_TIME: Record<(typeof LEAVING_OPTIONS)[number], string | null> = { roll_ira: '1–2', stay: null, move_plan: '2–3', cash: PAYOUT_DAYS.check }
-
-function Leaving() {
-  const { t } = useTranslation()
-  const age = useParticipantAge()
-  const cashCost = useMemo(() => {
-    const gross = separationAvailable()
-    const tax = withdrawalTaxes(gross, 'separation', age)
-    return tax.federal + tax.state + tax.penalty
-  }, [age])
-
-  return (
-    <div>
-      <p className={cn('mb-3 text-[13px]', BODY_TEXT)}>{t('tx.center.leaving_intro', { amount: usd(separationAvailable()) })}</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[34rem] text-left">
-          <thead>
-            <tr className={cn('border-b border-slate-200/80 text-[12px] dark:border-white/10', MUTED_TEXT)}>
-              <th scope="col" className="py-2 pr-4 font-medium">
-                {t('tx.center.leaving_col_option')}
-              </th>
-              <th scope="col" className="py-2 pr-4 font-medium">
-                {t('tx.center.leaving_col_time')}
-              </th>
-              <th scope="col" className="py-2 text-right font-medium">
-                {t('tx.center.leaving_col_cost')}
-              </th>
-            </tr>
-          </thead>
-          <tbody className={cn('divide-y', DIVIDE)}>
-            {LEAVING_OPTIONS.map((o) => {
-              const days = LEAVING_TIME[o]
-              return (
-                <tr key={o} className="align-top">
-                  <td className="py-3 pr-4">
-                    <p className={cn('text-[14px] font-semibold', HEADING)}>{t(`tx.center.leave_${o}`)}</p>
-                    <p className={cn('text-[13px]', BODY_TEXT)}>{t(`tx.center.leave_${o}_line`)}</p>
-                  </td>
-                  <td className={cn('whitespace-nowrap py-3 pr-4 text-[13px] font-medium', HEADING)}>
-                    {days ? (o === 'cash' ? t('tx.common.business_days', { days }) : t('tx.center.weeks', { weeks: days })) : t('tx.center.nothing_to_do')}
-                  </td>
-                  <td className={cn('py-3 text-right text-[13px] font-medium', o === 'cash' ? 'text-amber-700 dark:text-amber-300' : HEADING)}>
-                    {o === 'cash' ? t('tx.center.cost_cash', { amount: usd(cashCost) }) : t(`tx.center.cost_${o}`)}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className={cn('mt-4 text-[13px]', BODY_TEXT)}>
-        {t('tx.center.leaving_note')}{' '}
-        <Link to="/advisor" className={TEXT_LINK}>
-          {t('tx.center.talk_advisor')}
-        </Link>
-      </p>
-    </div>
+    </CenterCard>
   )
 }

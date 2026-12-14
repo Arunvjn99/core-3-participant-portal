@@ -1,28 +1,10 @@
+import { PLAN_FUNDS, type PlanFund } from '@/features/plan/planFunds'
+
 /**
- * Plan fee schedule and the participant's holdings used by the fee report.
- * Placeholder data: expense ratios mirror the lineup in the transfer flow, service fees mirror the
- * loan and withdrawal flows, and the balance matches the Investments page. Replace with plan data.
+ * The plan's fee schedule. The balance and the funds the fee report prices come from the participant's own accounts
+ * (portfolioData), so they match the dashboard, Investments and Account Summary; only the plan level fees live here.
+ * Placeholder data: service fees mirror the loan and withdrawal flows. Replace with plan data.
  */
-export interface Holding {
-  name: string
-  ticker: string
-  /** Share of the participant's balance, % (sums to 100) */
-  weight: number
-  /** Fund expense ratio, % per year */
-  expenseRatioPct: number
-}
-
-export const HOLDINGS: Holding[] = [
-  { name: 'Large Cap Equity Fund', ticker: 'LCEF', weight: 35, expenseRatioPct: 0.04 },
-  { name: 'Target Date 2050 Fund', ticker: 'TD50', weight: 25, expenseRatioPct: 0.08 },
-  { name: 'International Growth Fund', ticker: 'IGRF', weight: 15, expenseRatioPct: 0.12 },
-  { name: 'Stable Value Bond Fund', ticker: 'SVBF', weight: 15, expenseRatioPct: 0.03 },
-  { name: 'Small Cap Growth Fund', ticker: 'SCGF', weight: 5, expenseRatioPct: 0.15 },
-  { name: 'Money Market Fund', ticker: 'MMKT', weight: 5, expenseRatioPct: 0.01 },
-]
-
-export const PARTICIPANT_BALANCE = 287_450.82
-
 export const ADMIN_FEES = {
   /** Plan administration, charged as % of assets */
   assetBasedPct: 0.07,
@@ -34,4 +16,19 @@ export const ADMIN_FEES = {
 export const SERVICE_FEES: Record<string, number> = {
   loan: 100,
   withdrawal: 25,
+}
+
+const usableRatio = (pct: number) => Number.isFinite(pct) && pct >= 0
+
+const lineupRatios = PLAN_FUNDS.map((f) => f.expenseRatioPct).filter(usableRatio)
+
+/**
+ * Fallback for a fund with no usable expense ratio: the average of the plan's core lineup (from the fund catalogue),
+ * so such a fund is never shown as free and no fund is made up to stand in for it.
+ */
+export const LINEUP_AVERAGE_EXPENSE_RATIO_PCT = lineupRatios.length ? lineupRatios.reduce((s, r) => s + r, 0) / lineupRatios.length : 0
+
+/** A held fund's expense ratio, % per year: its own (catalogue or brokerage lineup), else the lineup average */
+export function fundExpenseRatioPct(fund: PlanFund): number {
+  return usableRatio(fund.expenseRatioPct) ? fund.expenseRatioPct : LINEUP_AVERAGE_EXPENSE_RATIO_PCT
 }

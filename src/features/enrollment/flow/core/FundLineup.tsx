@@ -2,7 +2,8 @@ import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, Check, ChevronDown, Download, GitCompareArrows, X } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import { PLAN_FUNDS, per1000, type PlanFund } from '@/features/plan/planFunds'
+import { getAppDateLocale } from '@/lib/dateLocale'
+import { PLAN_FUNDS, marketAsOfLabel, per1000, type PlanFund } from '@/features/plan/planFunds'
 import { NAV } from '@/features/portfolio/portfolioData'
 import { buildPdf, downloadBlob } from '@/features/documents/pdf'
 
@@ -34,7 +35,7 @@ export function FundLineup() {
       `${k('col_fund')} | ${k('col_unit')} | ${k('col_ytd')} | ${k('col_y1')} | ${k('col_y5')} | ${k('y10')} | ${k('expense')}`,
       ...PLAN_FUNDS.map((f) => `${f.name} (${f.ticker}) | ${unit(f.ticker)} | ${pct(f.returns.ytd)} | ${pct(f.returns.y1)} | ${pct(f.returns.y5)} | ${pct(f.returns.y10)} | ${pct(f.expenseRatioPct)}`),
       '',
-      k('past_note'),
+      k('past_note', { date: marketAsOfLabel(getAppDateLocale()) }),
     ]
     downloadBlob(buildPdf(k('pdf_title'), lines), 'fund-performance.pdf')
   }
@@ -205,7 +206,7 @@ export function FundLineup() {
                               ['cusip', f.cusip],
                               ['expense', `${pct(f.expenseRatioPct)} · ${k('per1000', { amount: `$${per1000(f.expenseRatioPct)}` })}`],
                               ['y10', pct(f.returns.y10)],
-                              ['inception', pct(f.returns.sinceInception)],
+                              ['inception', f.returns.sinceInception === null ? '—' : pct(f.returns.sinceInception)],
                             ] as const
                           ).map(([label, v]) => (
                             <div key={label}>
@@ -227,7 +228,7 @@ export function FundLineup() {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500 dark:text-gray-400">{k('past_note')}</p>
+      <p className="mt-2 text-[11px] text-slate-500 dark:text-gray-400">{k('past_note', { date: marketAsOfLabel(getAppDateLocale()) })}</p>
     </section>
   )
 }

@@ -42,7 +42,8 @@ export type Allocation = Record<string, number>
 export interface InvestmentElection {
   mode: InvestMode
   /** Election applied to all sources, or the pre-tax source when applyAllSources is false */
-  allocations: { all: Allocation; preTax: Allocation; roth: Allocation }
+  /** afterTax: set when enrollment invested after-tax savings in their own mix; otherwise they follow `all` */
+  allocations: { all: Allocation; preTax: Allocation; roth: Allocation; afterTax?: Allocation }
   applyAllSources: boolean
   autoRebalance: boolean
   sdbOptedIn: boolean
@@ -108,6 +109,19 @@ export function nextIncreaseDate(cycle: Cycle, now: number, enrolledAt: number):
 
 /** Pay periods per year for each payroll frequency. */
 export const PERIODS: Record<string, number> = { weekly: 52, biweekly: 26, semimonthly: 24, monthly: 12 }
+
+/**
+ * A deferral as percent of pay per source, converted from dollars per paycheck when that's how it was chosen.
+ * `matchable` is pre-tax + Roth (what the employer matches and what counts toward the IRS deferral limit); `total`
+ * adds after-tax, everything taken from pay. Every screen that shows what the participant saves reads it this way.
+ */
+export function deferralPercents(d: Deferral, salary: number, periods: number) {
+  const pct = (v: number) => (d.unit === 'percent' ? v : salary > 0 ? (v * periods * 100) / salary : 0)
+  const preTax = pct(d.preTax)
+  const roth = pct(d.roth)
+  const afterTax = pct(d.afterTax ?? 0)
+  return { preTax, roth, afterTax, matchable: preTax + roth, total: preTax + roth + afterTax }
+}
 
 /** Map the risk-questionnaire result to a catalogue risk level. */
 export const STYLE_TO_RISK: Record<RiskStyle, RiskKey> = { conservative: 'conservative', moderate: 'balanced', aggressive: 'aggressive' }

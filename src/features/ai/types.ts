@@ -136,6 +136,9 @@ export type EnrollmentContributionPayload = {
   contributionValue: number
   employerMatchPercent: number
   estimatedAnnualSavings: number
+  /** For working out the annual savings as the rate changes */
+  annualSalary?: number
+  age?: number
 }
 
 export type EnrollmentInvestmentPayload = {
@@ -164,6 +167,9 @@ export type WithdrawalSliderPayload = {
   tax: number
   net: number
   withdrawalType?: string
+  withdrawalTypeLabel?: string
+  /** Federal and state tax withheld, % of the amount, under the plan's rules for this kind of withdrawal */
+  withholdingPct?: number
 }
 
 export type WithdrawalReviewPayload = {
@@ -171,6 +177,9 @@ export type WithdrawalReviewPayload = {
   tax: number
   net: number
   withdrawalType?: string
+  withdrawalTypeLabel?: string
+  /** Federal and state tax withheld, % of the amount */
+  withholdingPct?: number
   method?: string
 }
 

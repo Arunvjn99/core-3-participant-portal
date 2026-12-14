@@ -13,7 +13,7 @@ import { PlanFundsTable } from './PlanFundsTable'
 import { RiskQuestionnaire } from './RiskQuestionnaire'
 
 const MODES: InvestMode[] = ['plan_selected', 'own', 'risk_style']
-type Scope = 'all' | 'preTax' | 'roth'
+type Scope = 'all' | 'preTax' | 'roth' | 'afterTax'
 
 const outline = 'rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800'
 
@@ -158,7 +158,7 @@ export function InvestmentsPanel() {
 
   const submit = () => {
     if (draft.mode === 'risk_style' && !draft.riskStyle) return setError(t('plan.inv.err_style'))
-    const keys: Scope[] = draft.applyAllSources ? ['all'] : ['preTax', 'roth']
+    const keys: ('all' | 'preTax' | 'roth')[] = draft.applyAllSources ? ['all'] : ['preTax', 'roth']
     for (const k of keys) {
       if (totalOf(draft.allocations[k]) !== 100) return setError(t('plan.inv.err_total'))
     }
@@ -171,7 +171,8 @@ export function InvestmentsPanel() {
 
   // ── View mode ──
   if (!editing) {
-    const shown = election.applyAllSources ? election.allocations.all : election.allocations[viewScope === 'all' ? 'preTax' : viewScope]
+    const shown = election.applyAllSources ? election.allocations.all : (election.allocations[viewScope === 'all' ? 'preTax' : viewScope] ?? election.allocations.all)
+    const viewTabs: Scope[] = election.allocations.afterTax ? ['preTax', 'roth', 'afterTax'] : ['preTax', 'roth']
     return (
       <div className="space-y-4">
         {saved && (
@@ -211,7 +212,7 @@ export function InvestmentsPanel() {
 
         {!election.applyAllSources && (
           <div role="tablist" aria-label={t('plan.inv.by_source')} className="flex gap-1.5">
-            {(['preTax', 'roth'] as const).map((k) => (
+            {viewTabs.map((k) => (
               <button key={k} type="button" role="tab" aria-selected={(viewScope === 'all' ? 'preTax' : viewScope) === k} onClick={() => setViewScope(k)} className={cn('rounded-full border px-3 py-1 text-sm font-medium', (viewScope === 'all' ? 'preTax' : viewScope) === k ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-300' : 'border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300')}>
                 {t(`plan.src_${k}`)}
               </button>
@@ -232,7 +233,7 @@ export function InvestmentsPanel() {
   }
 
   // ── Edit mode ──
-  const activeAlloc = draft.allocations[activeKey]
+  const activeAlloc = draft.allocations[activeKey] ?? draft.allocations.all
   return (
     <>
     <form

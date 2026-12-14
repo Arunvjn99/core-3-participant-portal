@@ -14,7 +14,8 @@ import { useEnrollmentDraftStore } from '@/core/store/enrollmentDraftStore'
 import { useEnrollmentSave } from '@/core/hooks/useEnrollmentSave'
 import { useTheme } from '@/core/hooks/useTheme'
 import { useElectionsStore } from '@/features/plan/electionsStore'
-import { nextIncreaseDate } from '@/features/plan/electionsData'
+import { deferralPercents, nextIncreaseDate } from '@/features/plan/electionsData'
+import { startingSavings } from '../../enrollmentMath'
 import { type RiskKey } from '../../investmentCatalog'
 import { GROWTH_RATES, buildQuickEnrollmentDefaults } from '../../quickEnrollmentDefaults'
 import { useParticipantBasics } from '../../useParticipantBasics'
@@ -57,9 +58,11 @@ function allocationsFor(e: Election) {
   const active = activeSources(e)
   const main = sourceRows(e, active.includes('preTax') ? 'preTax' : (active[0] ?? 'preTax'))
   const roth = sourceRows(e, 'roth')
+  const after = sourceRows(e, 'afterTax')
   return {
     allocation: toAlloc(main),
     allocationRoth: active.includes('roth') && JSON.stringify(roth) !== JSON.stringify(main) ? toAlloc(roth) : undefined,
+    allocationAfterTax: active.includes('afterTax') && JSON.stringify(after) !== JSON.stringify(main) ? toAlloc(after) : undefined,
     bySource: Object.fromEntries(active.map((k) => [k, toAlloc(sourceRows(e, k))])) as Partial<Record<SourceKey, Record<string, number>>>,
   }
 }
@@ -127,7 +130,8 @@ export default function CoreEnrollment() {
   const showSecond = !!secondPlan && activePlan === 'second'
 
   const money = (v: number) => `$${Math.round(v).toLocaleString(locale)}`
-  const compact = (v: number) => (v >= 1_000_000 ? `$${(v / 1_000_000).toFixed(1)}M` : `$${Math.round(v / 1_000).toLocaleString(locale)}K`)
+  // Two decimals in millions, so a change of about $10K (a bigger yearly raise, say) shows in the projected figure
+  const compact = (v: number) => (v >= 1_000_000 ? `$${(v / 1_000_000).toFixed(2)}M` : `$${Math.round(v / 1_000).toLocaleString(locale)}K`)
   const dateLong = (d: Date) => d.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' })
 
   // ── Page state ──
@@ -231,15 +235,18 @@ export default function CoreEnrollment() {
     return out
   }
 
+  /** What is in the plan today: the Total Balance the dashboard shows, so both project from the same figure */
+  const startBalance = startingSavings(useEnrollmentDraftStore.getState().draftData.personalization?.savingsAmount)
+
   /**
-   * Balance at the end of each year from today to retirement, one point per year. Nothing is in the plan before enrolling, so it starts at $0.
+   * Balance at the end of each year from today to retirement, one point per year, starting from today's balance.
    * Each year adds your contributions and the employer match at that year's rate, then grows at the mix's average return;
    * with auto-increase on, the rate follows the yearly raises above.
    */
   const projectPath = (e: Election) => {
     const growth = GROWTH_RATES[e.risk]
     const raises = autoRaises(e, years)
-    let balance = 0
+    let balance = startBalance
     const out = [balance]
     for (let y = 0; y < years; y++) {
       const r = y === 0 || raises.length === 0 ? { preTax: e.preTax, roth: e.roth } : raises[Math.min(y, raises.length) - 1]
@@ -250,11 +257,11 @@ export default function CoreEnrollment() {
     return out
   }
 
-  /** Where the projected balance comes from: what you and your employer put in, and growth on top (the plan starts empty) */
+  /** Where the projected balance comes from: today's balance, what you and your employer put in, and growth on top */
   const projectParts = (e: Election) => {
     const growth = GROWTH_RATES[e.risk]
     const raises = autoRaises(e, years)
-    let balance = 0
+    let balance = startBalance
     let you = 0
     let employerIn = 0
     for (let y = 0; y < years; y++) {
@@ -266,7 +273,7 @@ export default function CoreEnrollment() {
       employerIn += theirs
       balance = (balance + mine + theirs) * (1 + growth)
     }
-    return { you, employer: employerIn, growth: balance - you - employerIn, total: balance }
+    return { start: startBalance, you, employer: employerIn, growth: balance - startBalance - you - employerIn, total: balance }
   }
 
   // Derived, for any election
@@ -314,6 +321,41 @@ export default function CoreEnrollment() {
   const deferral = round2(election.preTax + election.roth)
   /** This year's savings and employer match under the plan's formula and the US rules for 401(k) plans */
   const matchRules = matchBreakdown({ salary, deferralPercent: deferral, afterTaxPercent: election.afterTax, age, periods })
+  /**
+   * The Employer Adds tile follows the participant's situation: no match yet (saving nothing, or after-tax only, which
+   * isn't matched), part of the match with what it takes to get the rest, or the full match. A second line says when
+   * the IRS pay limit or the match cap is what stops it from growing.
+   */
+  const perMonth = (yearly: number) => `${money(yearly / 12)}${t('enrollment.core.unit_month')}`
+  const matchTile = (() => {
+    const full = matchRules.fullMatch
+    const payCapNote = matchRules.payCapped ? t('enrollment.core.m_match_paycap', { limit: money(matchRules.limits.compensation) }) : null
+    if (deferral <= 0) {
+      const afterTaxOnly = election.afterTax > 0
+      return {
+        label: t('enrollment.core.m_match_none'),
+        full: false,
+        note: t(afterTaxOnly ? 'enrollment.core.m_match_start_src' : 'enrollment.core.m_match_start', { cap, amount: perMonth(full) }),
+        detail: afterTaxOnly ? t('enrollment.core.m_match_aftertax') : payCapNote,
+      }
+    }
+    if (matchRules.match < full) {
+      return {
+        label: t('enrollment.core.m_match_short'),
+        full: false,
+        note: deferral < cap
+          ? t('enrollment.core.m_match_more', { more: round2(cap - deferral), amount: perMonth(full - matchRules.match) })
+          : t('enrollment.core.m_match_gap', { amount: perMonth(full - matchRules.match) }),
+        detail: payCapNote,
+      }
+    }
+    return {
+      label: t('enrollment.core.m_match_short'),
+      full: true,
+      note: t('enrollment.core.m_match_full'),
+      detail: payCapNote ?? (deferral > cap ? t('enrollment.core.m_match_over', { cap }) : null),
+    }
+  })()
   /** What a source puts in over a year once the IRS limits apply: pre-tax and Roth share the deferral limit, after-tax the total limit */
   const sourceYearly = (key: string, pct: number) =>
     key === 'afterTax'
@@ -350,7 +392,21 @@ export default function CoreEnrollment() {
   const edited = Object.fromEntries(EDIT_KINDS.map((k) => [k, !!suggested && partChanged(k, suggested, election)])) as Record<EditKind, boolean>
   const changeCount = EDIT_KINDS.filter((k) => edited[k]).length
   const canEdit = ready && stage === 'review'
-  const editCtx = { salary, periods, locale, now }
+  /** What the auto-increase settings being edited do: the balance at retirement with and without them, and the rate path */
+  const autoImpact = (e: Election) => {
+    const steps = autoRaises(e, 12)
+    const first = nextIncreaseDate(e.auto.cycle, now, now)
+    const last = steps[steps.length - 1]
+    const from = round2(e.preTax + e.roth + e.afterTax)
+    return {
+      projected: projectPath(e)[years],
+      without: projectPath({ ...e, auto: { ...e.auto, enabled: false } })[years],
+      from,
+      to: last ? round2(last.preTax + last.roth + e.afterTax) : from,
+      reach: last ? new Date(first.getFullYear() + steps.length - 1, first.getMonth(), first.getDate()).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' }) : null,
+    }
+  }
+  const editCtx = { salary, periods, locale, now, retireAge, autoImpact, format: compact }
   const openEdit = (kind: EditKind) => {
     setSnapshot(election)
     setSheet(kind)
@@ -442,15 +498,34 @@ export default function CoreEnrollment() {
     }
     markStep(1, 'done')
     const d = buildQuickEnrollmentDefaults(useEnrollmentDraftStore.getState().draftData)
-    const proposed: Election = {
-      ...initialElection(),
-      // Split the rate across both sources: about two thirds pre-tax, one third Roth
-      preTax: d.contributionPercent - Math.max(1, Math.round(d.contributionPercent / 3)),
-      roth: Math.max(1, Math.round(d.contributionPercent / 3)),
-      // Invested in the plan's selected portfolio: a risk style (Aggressive and the like) only comes in once the
-      // participant chooses Match My Risk Level
-      auto: { enabled: d.autoIncrease.enabled, cycle: 'plan_year', sourceWise: false, amount: { preTax: d.autoIncrease.amount, roth: d.autoIncrease.amount }, cap: { preTax: d.autoIncrease.max, roth: d.autoIncrease.max } },
-    }
+    // Already enrolled: start from the plan record exactly as they left it, so running enrollment again changes nothing
+    // until they do
+    const record = useElectionsStore.getState()
+    const enrolledBefore = useEnrollmentDraftStore.getState().enrollmentStatus === 'complete' && !record.optedOut
+    const was = enrolledBefore ? deferralPercents(record.deferral, salary, periods) : null
+    const proposed: Election = was && was.total > 0
+      ? {
+          ...initialElection(),
+          preTax: round2(was.preTax),
+          roth: round2(was.roth),
+          afterTax: round2(was.afterTax),
+          auto: record.autoIncrease,
+          ...(record.investment.mode !== 'own' && { mode: record.investment.mode }),
+          risk: d.riskLevel,
+          riskStyle: record.investment.riskStyle,
+          autoRebalance: record.investment.autoRebalance,
+          sdb: record.investment.sdbOptedIn,
+        }
+      : {
+          ...initialElection(),
+          // Split the rate across both sources: about two thirds pre-tax, one third Roth
+          preTax: d.contributionPercent - Math.max(1, Math.round(d.contributionPercent / 3)),
+          roth: Math.max(1, Math.round(d.contributionPercent / 3)),
+          // Invested in the plan's selected portfolio; the risk level they gave before enrolling is where Match My
+          // Risk Level starts
+          risk: d.riskLevel,
+          auto: { enabled: d.autoIncrease.enabled, cycle: 'plan_year', sourceWise: false, amount: { preTax: d.autoIncrease.amount, roth: d.autoIncrease.amount }, cap: { preTax: d.autoIncrease.max, roth: d.autoIncrease.max } },
+        }
     setElection(proposed)
     setSuggested(proposed)
     for (let i = 2; i < WORK_STEPS; i++) {
@@ -477,7 +552,7 @@ export default function CoreEnrollment() {
     setSubmitSteps(['active', 'pending', 'pending'])
     const total = f.total
     const share = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0)
-    const { allocation, allocationRoth, bySource } = allocationsFor(election)
+    const { allocation, allocationRoth, allocationAfterTax, bySource } = allocationsFor(election)
     await wait(450)
     markSubmit(0, 'done')
     markSubmit(1, 'active')
@@ -511,11 +586,13 @@ export default function CoreEnrollment() {
         autoIncrease: { enabled: election.auto.enabled, amount: election.auto.amount.preTax, max: election.auto.cap.preTax },
         autoIncreaseFull: election.auto,
         mode: election.mode,
+        riskStyle: election.mode === 'risk_style' ? (election.riskStyle ?? STYLE_FOR_RISK[election.risk]) : undefined,
         autoRebalance: election.autoRebalance,
         sdbOptedIn: election.sdb,
         risk: election.risk,
         allocation,
         allocationRoth,
+        allocationAfterTax,
       })
       const saved = await saveCompleteEnrollment()
       if (!saved.ok) console.warn('[CoreEnrollment] Save failed, continuing with the local record:', saved.error)
@@ -1162,6 +1239,7 @@ export default function CoreEnrollment() {
                                 >
                                   <dl className="space-y-1.5 text-[13px]">
                                     {[
+                                      ...(parts.start > 0 ? [{ label: t('enrollment.core.calc_start'), value: money(parts.start), sub: '' }] : []),
                                       { label: t('enrollment.core.calc_you'), value: `+${money(parts.you)}`, sub: t('enrollment.core.calc_years', { count: years }) },
                                       { label: t('enrollment.core.calc_employer'), value: `+${money(parts.employer)}`, sub: t('enrollment.core.calc_years', { count: years }) },
                                       { label: t('enrollment.core.calc_growth'), value: `+${money(parts.growth)}`, sub: t('enrollment.core.calc_growth_sub', { rate: growthPct }) },
@@ -1228,11 +1306,12 @@ export default function CoreEnrollment() {
                   {/* Match, auto-increase, investments */}
                   <div className="grid border-t border-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-slate-100 dark:border-gray-800 dark:divide-gray-800">
                     <section className="p-5 sm:px-6">
+                      {/* The heading, amount and note change with the situation (see matchTile) */}
                       <p className={cn(label, 'flex items-center gap-0.5')}>
-                        {t('enrollment.core.m_match_short')}
+                        {matchTile.label}
                         <InfoTip
                           side="top"
-                          label={t('enrollment.core.m_match_short')}
+                          label={matchTile.label}
                           wide
                           text={matchTip}
                         />
@@ -1240,19 +1319,20 @@ export default function CoreEnrollment() {
                       {ready ? (
                         <>
                           <p className="mt-1.5">
-                            <span className="text-[24px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
-                              <AnimatedNumber countUp delay={0.5} value={f.match / 12} format={money} />
+                            <span className={cn('text-[24px] font-semibold tracking-[-0.02em]', matchRules.match > 0 ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-gray-400')}>
+                              <AnimatedNumber countUp delay={0.5} value={matchRules.match / 12} format={money} />
                             </span>
                             <span className="ml-1 text-[15px] text-slate-400">{t('enrollment.core.per_month')}</span>
                           </p>
-                          {f.match >= fullMatch ? (
+                          {matchTile.full ? (
                             <p className="mt-1 flex items-center gap-1 text-[14px] font-medium text-emerald-800 dark:text-emerald-300">
                               <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden />
-                              {t('enrollment.core.m_match_full')}
+                              {matchTile.note}
                             </p>
                           ) : (
-                            <p className="mt-1 text-[14px] font-medium text-amber-700 dark:text-amber-400">{t('enrollment.core.m_match_gap', { amount: `${money((fullMatch - f.match) / 12)}${t('enrollment.core.unit_month')}` })}</p>
+                            <p className="mt-1 text-[14px] font-medium text-amber-700 dark:text-amber-400">{matchTile.note}</p>
                           )}
+                          {matchTile.detail && <p className="mt-1 text-[12px] leading-snug text-slate-500 dark:text-gray-400">{matchTile.detail}</p>}
                         </>
                       ) : (
                         <div className="mt-2.5 space-y-2">
@@ -1275,11 +1355,13 @@ export default function CoreEnrollment() {
                         <>
                           {/* The step said in words ("1% more each plan year"), with its status beside it; the line below says
                               in words where the next raise takes the rate ("Goes from 7% to 8% in 2027") */}
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          {/* One line: the step, its words and the status pill, kept compact so they fit a third of the card.
+                              Tablets give each third too little room, so there the words may wrap beside the pill */}
+                          <div className="mt-1.5 flex items-center gap-x-2">
                             {election.auto.enabled ? (
-                              <p>
+                              <p className="min-w-0 max-sm:whitespace-nowrap lg:whitespace-nowrap">
                                 <span className="text-[24px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">{t('enrollment.core.auto_rate', { n: election.auto.amount.preTax })}</span>
-                                <span className="ml-1.5 whitespace-nowrap text-[15px] font-medium text-slate-500 dark:text-gray-400">
+                                <span className="ml-1 text-[14px] font-medium text-slate-500 dark:text-gray-400">
                                   {t('enrollment.core.auto_more', { when: t(`enrollment.core.auto_every_${election.auto.cycle}`) })}
                                 </span>
                               </p>
@@ -1289,7 +1371,7 @@ export default function CoreEnrollment() {
                             {/* Status pill: soft green when on, grey when off */}
                             <span
                               className={cn(
-                                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-semibold ring-1',
+                                'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold ring-1',
                                 election.auto.enabled
                                   ? 'bg-emerald-50 text-emerald-800 ring-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25'
                                   : 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-gray-400 dark:ring-white/10',
@@ -1590,6 +1672,11 @@ export default function CoreEnrollment() {
                       periods={periods}
                       total={f.total}
                       sources={sources}
+                      planName={planName}
+                      planType={t(PLAN_CONFIG.plan.nameKey)}
+                      yTicks={yTicks}
+                      tickLabel={tickLabel}
+                      midAge={midAge}
                       rules={matchRules}
                       cap={cap}
                       trueUp={PLAN_CONFIG.match.trueUp}
@@ -1647,13 +1734,13 @@ export default function CoreEnrollment() {
         )}
 
       {/* Edit panels: changes show on the card as they are made; Done keeps them, Cancel puts back what was there */}
-      <Sheet preview wide="md" open={sheet === 'contribution'} onClose={cancelEdit} title={t('enrollment.core.sheet_contribution')} subtitle={t('enrollment.core.sheet_sub')} footer={editFooter('contribution', rateError || splitPending)}>
+      <Sheet wide="md" open={sheet === 'contribution'} onClose={cancelEdit} title={t('enrollment.core.sheet_contribution')} subtitle={t('enrollment.core.sheet_sub')} footer={editFooter('contribution', rateError || splitPending)}>
         <ContributionEditor value={election} onChange={setElection} ctx={editCtx} onPendingChange={setSplitPending} />
       </Sheet>
-      <Sheet preview open={sheet === 'auto'} onClose={cancelEdit} title={t('enrollment.core.sheet_auto')} subtitle={t('enrollment.core.sheet_sub')} footer={editFooter('auto', false)}>
+      <Sheet open={sheet === 'auto'} onClose={cancelEdit} title={t('enrollment.core.sheet_auto')} subtitle={t('enrollment.core.sheet_sub')} footer={editFooter('auto', false)}>
         <AutoIncreaseEditor value={election} onChange={setElection} ctx={editCtx} />
       </Sheet>
-      <Sheet preview wide="md" open={sheet === 'invest'} onClose={cancelEdit} title={t('enrollment.core.sheet_invest')} subtitle={t('enrollment.core.sheet_sub')} footer={investScreen ? undefined : editFooter('invest', fundsError)}>
+      <Sheet wide="md" open={sheet === 'invest'} onClose={cancelEdit} title={t('enrollment.core.sheet_invest')} subtitle={t('enrollment.core.sheet_sub')} footer={investScreen ? undefined : editFooter('invest', fundsError)}>
         <InvestmentsEditor value={election} onChange={setElection} onScreenChange={setInvestScreen} ctx={editCtx} />
       </Sheet>
 

@@ -1,4 +1,4 @@
-import { PLANS, sourceBalances, type SourceId } from '@/features/portfolio/portfolioData'
+import { planAccount, sourceBalances, type SourceId } from '@/features/portfolio/portfolioData'
 import { activeLoans } from '../planLoans'
 import { getAppDateLocale } from '@/lib/dateLocale'
 
@@ -8,8 +8,8 @@ import { getAppDateLocale } from '@/lib/dateLocale'
  * SAMPLE PLAN RULES: illustrative, in line with common 401(k) plans; replace with the plan's real rules when wired.
  */
 
-/** The 401(k) every transaction acts on */
-export const TX_PLAN = PLANS[0]
+/** The 401(k) every transaction acts on: the same account, balance and vested amount the dashboard shows */
+export const txPlan = () => planAccount()
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
@@ -61,7 +61,7 @@ export interface LoanAvailability {
 export function loanAvailability(now: number = Date.now()): LoanAvailability {
   const loans = activeLoans(now)
   const outstanding = round2(loans.reduce((s, l) => s + l.balance, 0))
-  const limit = Math.min(TX_PLAN.vested * LOAN_RULES.vestedShare, LOAN_RULES.cap)
+  const limit = Math.min(txPlan().vested * LOAN_RULES.vestedShare, LOAN_RULES.cap)
   const available = Math.max(0, floorTo(limit - outstanding, LOAN_RULES.step))
   return {
     available,
@@ -169,7 +169,7 @@ export function taxablePctFor(kind: WithdrawalKind): number {
 
 /** After leaving the company, the whole vested balance less any unpaid loans */
 export function separationAvailable(): number {
-  return Math.max(0, floorTo(TX_PLAN.vested - loanAvailability().outstanding, 100))
+  return Math.max(0, floorTo(txPlan().vested - loanAvailability().outstanding, 100))
 }
 
 export type LeavingOption = 'roll_ira' | 'stay' | 'move_plan' | 'cash'

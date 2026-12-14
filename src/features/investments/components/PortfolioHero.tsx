@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -6,7 +6,8 @@ import { cn } from '@/lib/cn'
 import { useTheme } from '@/core/hooks/useTheme'
 import { BODY_TEXT, CARD_TONES, HEADING, MUTED_TEXT, TEXT_LINK } from '@/features/enrollment/enrollmentUi'
 import { useElectionsStore } from '@/features/plan/electionsStore'
-import { allHoldings, byAssetClass } from '@/features/portfolio/portfolioData'
+import { allPlanHoldings, byAssetClass } from '@/features/portfolio/portfolioData'
+import { useAccounts } from '@/features/portfolio/usePlanAccount'
 
 /** The same colours, in the same order, as Asset Class Performance below, so a class wears one colour on the page */
 const SLICE_COLORS = ['#16a34a', '#7c3aed', '#d97706', '#0891b2', '#2563eb']
@@ -73,16 +74,18 @@ function SlicePaths({ s, gid, dark }: { s: Slice; gid: string; dark: boolean }) 
  * and the mix itself drawn as a tilted pie with its slices pulled apart. Pointing at a slice or its key lifts that slice.
  * The figures come from the same holdings as Asset Class Performance and the Investments table below.
  */
-export default function PortfolioHero({ updated }: { updated: string }) {
+export default function PortfolioHero({ updated, snapshot }: { updated: string; snapshot?: ReactNode }) {
   const { t } = useTranslation()
   const reduce = useReducedMotion()
   const dark = useTheme().resolvedMode === 'dark'
   const uid = useId().replace(/:/g, '')
   const election = useElectionsStore((s) => s.investment)
+  // Every plan's funds, so the pie is the same money as the Total Balance beside it
+  const total = useAccounts().balance
   const [active, setActive] = useState<number | null>(null)
 
   const { slices, funds } = useMemo(() => {
-    const holdings = allHoldings(election)
+    const holdings = allPlanHoldings(election)
     const groups = byAssetClass(holdings)
     const total = groups.reduce((sum, g) => sum + g.value, 0) || 1
     // Whole percents that add up to 100
@@ -100,25 +103,57 @@ export default function PortfolioHero({ updated }: { updated: string }) {
       return { name: g.assetClass, pct: pcts[i], color: SLICE_COLORS[i % SLICE_COLORS.length], a0, a1: a0 + turn(g.value) }
     })
     return { slices: out, funds: holdings.length }
-  }, [election])
+    // `total` changes when the plans do: a demo participant or a 457(b) they join
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [election, total])
 
   const label = (name: string) => (CLASS_KEY[name] ? t(`investments.hero.class_${CLASS_KEY[name]}`) : name)
   // Back slices first, so nearer ones are drawn over them
   const order = slices.map((s, i) => ({ s, i })).sort((x, y) => Math.sin((x.s.a0 + x.s.a1) / 2) - Math.sin((y.s.a0 + y.s.a1) / 2))
 
   return (
-    <section aria-labelledby="inv-hero-title" className={cn('relative overflow-hidden rounded-[20px] px-5 py-5 sm:px-7 sm:py-6', CARD_TONES.blue)}>
-      {/* Phones: the title, the pie, then its key. Wider: the words on the left, centred against the pie on the right */}
-      <div className="grid gap-x-10 gap-y-4 md:grid-cols-2 md:grid-rows-[auto_auto]">
-        <div className="min-w-0 md:col-start-1 md:row-start-1 md:self-end">
-          <p className={cn('text-[11px] font-semibold uppercase tracking-wide', MUTED_TEXT)}>{t('investments.page_kicker')}</p>
-          <h1 id="inv-hero-title" className={cn('mt-1 text-[28px] font-bold leading-tight tracking-tight sm:text-[32px]', HEADING)}>
-            {t('investments.page_heading')}
-          </h1>
-          <p className={cn('mt-1.5 max-w-md text-[15px] leading-snug', BODY_TEXT)}>{t('investments.hero.line', { classes: slices.length, funds })}</p>
+    <section aria-labelledby="inv-hero-title" className={cn('relative overflow-hidden rounded-[20px] px-5 py-4 sm:px-7 sm:py-5', CARD_TONES.blue)}>
+      {/* Phones: the title, the balance and the line, then the pie, then its key. Wider: all the words on the left,
+          centred against the pie on the right */}
+      <div className="grid gap-x-10 gap-y-4 md:grid-cols-2">
+        <div className="contents md:col-start-1 md:row-start-1 md:flex md:min-w-0 md:flex-col md:justify-center md:gap-2.5">
+          <div className="order-1 min-w-0 md:order-none">
+            {/* Sized to stay on one line: phones, and the narrow left column on tablets, get a smaller size */}
+            <h1 id="inv-hero-title" className={cn('text-[24px] font-bold leading-tight tracking-tight sm:text-[32px] md:text-[26px] lg:text-[32px]', HEADING)}>
+              {t('investments.page_heading')}
+            </h1>
+            {/* The balance right under the title; its details open in a tooltip */}
+            {snapshot && <div className="mt-2">{snapshot}</div>}
+            <p className={cn('mt-2.5 max-w-md text-[15px] leading-snug', BODY_TEXT)}>{t('investments.hero.line', { classes: slices.length, funds })}</p>
+          </div>
+
+          <div className="order-3 min-w-0 md:order-none">
+            {/* The key: each class's share, also what a screen reader reads for the pie. Two columns once the longest
+                Spanish name fits in one, so the card stays short */}
+            <ul className="grid max-w-lg gap-x-6 min-[1150px]:grid-cols-2">
+              {slices.map((s, i) => (
+                <li
+                  key={s.name}
+                  onMouseEnter={() => setActive(i)}
+                  onMouseLeave={() => setActive(null)}
+                  className={cn('flex items-center gap-2.5 border-b border-slate-900/[0.07] py-1 transition-opacity motion-reduce:transition-none dark:border-white/10', active !== null && active !== i && 'opacity-60')}
+                >
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
+                  <span className={cn('min-w-0 flex-1 truncate text-[14px]', BODY_TEXT)}>{label(s.name)}</span>
+                  <span className={cn('text-[14px] font-semibold tabular-nums', HEADING)}>{`${s.pct}%`}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+              <Link to="/account-summary" className={cn(TEXT_LINK, 'text-[14px]')}>{t('portfolio.view_summary')}</Link>
+              <Link to="/fees" className={cn(TEXT_LINK, 'text-[14px]')}>{t('fees.view_report')}</Link>
+              <span className={cn('text-[12px]', MUTED_TEXT)}>{updated}</span>
+            </div>
+          </div>
         </div>
 
-        <div className="mx-auto w-full max-w-[250px] self-center sm:max-w-[300px] md:col-start-2 md:row-span-2 md:row-start-1 md:max-w-[340px]" aria-hidden>
+        <div className="order-2 mx-auto w-full max-w-[250px] self-center sm:max-w-[300px] md:order-none md:col-start-2 md:row-start-1 md:max-w-[340px]" aria-hidden>
           <svg viewBox="0 0 360 236" className="h-auto w-full overflow-visible" role="presentation">
             <defs>
               <filter id={`${uid}-blur`} x="-20%" y="-50%" width="140%" height="200%">
@@ -158,30 +193,6 @@ export default function PortfolioHero({ updated }: { updated: string }) {
               )
             })}
           </svg>
-        </div>
-
-        <div className="min-w-0 md:col-start-1 md:row-start-2 md:self-start">
-          {/* The key: each class's share, also what a screen reader reads for the pie */}
-          <ul className="grid max-w-lg gap-x-6 xl:grid-cols-2">
-            {slices.map((s, i) => (
-              <li
-                key={s.name}
-                onMouseEnter={() => setActive(i)}
-                onMouseLeave={() => setActive(null)}
-                className={cn('flex items-center gap-2.5 border-b border-slate-900/[0.07] py-1.5 transition-opacity motion-reduce:transition-none dark:border-white/10', active !== null && active !== i && 'opacity-60')}
-              >
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
-                <span className={cn('min-w-0 flex-1 truncate text-[14px]', BODY_TEXT)}>{label(s.name)}</span>
-                <span className={cn('text-[14px] font-semibold tabular-nums', HEADING)}>{`${s.pct}%`}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
-            <Link to="/account-summary" className={cn(TEXT_LINK, 'text-[14px]')}>{t('portfolio.view_summary')}</Link>
-            <Link to="/fees" className={cn(TEXT_LINK, 'text-[14px]')}>{t('fees.view_report')}</Link>
-            <span className={cn('text-[12px]', MUTED_TEXT)}>{updated}</span>
-          </div>
         </div>
 
       </div>

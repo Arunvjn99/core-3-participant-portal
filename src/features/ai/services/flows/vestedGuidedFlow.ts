@@ -18,12 +18,10 @@ function balancePayload(): BalanceCardPayload {
 
 function insightPayload(): InfoCardPayload {
   const f = getUserFinancials()
-  const vestedPct = f.totalBalance > 0 ? Math.round((f.vestedBalance / f.totalBalance) * 100) : 0
-  const unvested = f.totalBalance - f.vestedBalance
   return {
-    message: `Right now you're **${vestedPct}%** vested — that's the slice of your account that's fully yours.`,
-    vestedPercent: vestedPct,
-    insight: getVestedInsight({ total: f.totalBalance, vested: f.vestedBalance, unvested, percent: vestedPct }),
+    message: `Right now you're **${f.vestedPercent}%** vested. That's the share of your account that's fully yours.`,
+    vestedPercent: f.vestedPercent,
+    insight: getVestedInsight({ total: f.totalBalance, vested: f.vestedBalance, unvested: f.unvestedBalance, percent: f.vestedPercent }),
     actionLabel: 'Done',
     action: { action: 'vested_dismiss' },
     suggestions: ['Apply for loan', 'Withdraw', 'Start enrolment'],

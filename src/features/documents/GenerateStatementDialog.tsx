@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Modal } from '@/design-system/components/Modal'
 import { getAppDateLocale } from '@/lib/dateLocale'
 import { useNow } from '@/lib/useNow'
-import { DOC_PLANS } from './buildDocuments'
+import { docPlans } from './buildDocuments'
 import { buildPdf, downloadBlob } from './pdf'
 import { PERIODS, periodRange, type StatementPeriod as Period } from './statementPeriods'
 
@@ -19,7 +19,7 @@ export function GenerateStatementDialog({ open, onClose, defaultPlanId }: { open
   const field = 'h-10 w-full rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white'
 
   const submit = () => {
-    const plan = DOC_PLANS.find((p) => p.id === planId)
+    const plan = docPlans().find((p) => p.id === planId)
     if (!plan) return setError(true)
     const { from, to } = periodRange(period, now)
     const fmt = (d: Date) => d.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -47,7 +47,7 @@ export function GenerateStatementDialog({ open, onClose, defaultPlanId }: { open
           <label htmlFor="stmt-plan" className="mb-1 block text-sm font-medium text-gray-900 dark:text-white">{t('documents.filters.plan')} *</label>
           <select id="stmt-plan" value={planId} aria-invalid={error && !planId ? true : undefined} onChange={(e) => { setPlanId(e.target.value); setError(false) }} className={field}>
             <option value="">{t('profile.d.select')}</option>
-            {DOC_PLANS.map((p) => (
+            {docPlans().map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>

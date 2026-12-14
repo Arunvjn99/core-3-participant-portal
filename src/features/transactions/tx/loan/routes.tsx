@@ -9,7 +9,7 @@ import LoanReview from './LoanReview'
 /** /transactions/loan: Amount & Term → Payment & Repayment → Documents → Review, then the done screen */
 export const loanRoutes: RouteObject = {
   path: 'transactions/loan',
-  element: <TxFlowLayout flow="loan" steps={LOAN_STEPS} />,
+  element: <TxFlowLayout flow="loan" steps={LOAN_STEPS} wide />,
   children: [
     { index: true, element: <LoanAmount /> },
     { path: 'payment', element: <LoanPayment /> },

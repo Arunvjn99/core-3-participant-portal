@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useEnrollmentDraftStore } from '@/core/store/enrollmentDraftStore'
+import { useEnrollment } from '@/core/hooks/useEnrollmentBridge'
 import { buildQuickEnrollmentDefaults } from '@/features/enrollment/quickEnrollmentDefaults'
 import { computeContributionLimits } from './limits'
 
@@ -9,10 +10,11 @@ import { computeContributionLimits } from './limits'
  */
 export function useContributionLimits() {
   const draft = useEnrollmentDraftStore((s) => s.draftData)
+  const { data } = useEnrollment()
+  // Pre-tax + Roth: what counts toward the IRS limit and what the employer matches; after-tax counts for neither
+  const matchable = (data.contributionPercent * (data.contributionSources.preTax + data.contributionSources.roth)) / 100
   return useMemo(() => {
     const d = buildQuickEnrollmentDefaults(draft)
-    // Use the elected rate as-is: the quick-enrol default floor (match cap) must not mask a low rate.
-    const rate = draft.contribution?.percent ?? draft.contribution?.rate ?? d.contributionPercent
-    return computeContributionLimits({ salary: d.salary, contributionPercent: rate, age: d.currentAge })
-  }, [draft])
+    return computeContributionLimits({ salary: d.salary, contributionPercent: matchable, age: d.currentAge })
+  }, [draft, matchable])
 }

@@ -1,8 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   X,
-  Sparkles,
   Send,
   Mic,
   MicOff,
@@ -37,6 +36,15 @@ import {
   Moon,
 } from 'lucide-react'
 import { useAIStore } from '@/core/store/aiStore'
+import { useTheme as usePortalTheme } from '@/core/hooks/useTheme'
+import { cn } from '@/lib/cn'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from '@/lib/useMediaQuery'
+import { useAssistant } from '@/features/loan-assistant/assistantStore'
+import { TaskTitle, TaskTranscript } from '@/features/loan-assistant/components/TaskChat'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { handleLocalAI } from '../services/handleLocalAI'
 import { callLLM, detectFollowUpSuggestions } from '../services/llmService'
@@ -66,133 +74,14 @@ import type {
   BalanceCardPayload,
 } from '../types'
 import type { LocalFlowState } from '../store/flowTypes'
-import { REBALANCE_PRESETS } from '../services/userFinancials'
+import { REBALANCE_PRESETS, estimatedAnnualSavings } from '../services/userFinancials'
+import { CoreAIThemeCtx, DARK, LIGHT, useCoreAITheme, type ColorMode } from './coreAITheme'
+import { AIBubble, CoreAIAvatar, SuggestionChip, TypingBubble, UserBubble } from './ChatBubbles'
 
 // ─── Theme system ─────────────────────────────────────────────────────────────
 
-type ColorMode = 'dark' | 'light'
-
-const DARK = {
-  modalBg: '#080F1E',
-  rightPanelBg: '#060C18',
-  border: 'rgba(37,99,235,0.22)',
-  borderSubtle: 'rgba(255,255,255,0.08)',
-  headerBg: 'linear-gradient(135deg, rgba(29,78,216,0.28) 0%, rgba(37,99,235,0.14) 100%)',
-  headerBorder: 'rgba(37,99,235,0.22)',
-  avatarBg: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
-  avatarGlow: '0 0 12px rgba(37,99,235,0.65)',
-  badgeBg: 'rgba(37,99,235,0.18)',
-  badgeColor: '#93c5fd',
-  badgeBorder: 'rgba(37,99,235,0.35)',
-  accentBar: 'linear-gradient(90deg, #1e40af 0%, #2563eb 55%, transparent 100%)',
-  onlineDotBorder: '#080F1E',
-  text: '#f8fafc',
-  textMuted: 'rgba(255,255,255,0.52)',
-  textSubtle: 'rgba(255,255,255,0.32)',
-  msgBubbleBg: 'rgba(255,255,255,0.055)',
-  msgBubbleBorder: 'rgba(255,255,255,0.1)',
-  msgBubbleAccent: 'rgba(37,99,235,0.52)',
-  userBubbleBg: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
-  userBubbleShadow: '0 2px 14px rgba(29,78,216,0.55)',
-  chipBorder: 'rgba(37,99,235,0.32)',
-  chipBg: 'rgba(37,99,235,0.1)',
-  chipColor: '#93c5fd',
-  chipHoverBg: 'rgba(37,99,235,0.22)',
-  chipHoverBorder: 'rgba(37,99,235,0.6)',
-  inputBg: 'rgba(255,255,255,0.045)',
-  inputBorder: 'rgba(255,255,255,0.1)',
-  inputFocusBorder: 'rgba(37,99,235,0.55)',
-  inputFocusShadow: '0 0 0 3px rgba(37,99,235,0.12)',
-  inputPlaceholder: 'rgba(255,255,255,0.28)',
-  sendBtnBg: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
-  scrollbar: 'rgba(37,99,235,0.28) transparent',
-  typingDot: '#3b82f6',
-  speakActive: '#60a5fa',
-  modalBorder: 'rgba(37,99,235,0.22)',
-  modalShadow: '0 0 0 1px rgba(255,255,255,0.04), 0 24px 80px rgba(0,0,0,0.72), 0 0 60px rgba(37,99,235,0.07)',
-  cardBg: 'rgba(255,255,255,0.04)',
-  cardBorder: 'rgba(255,255,255,0.09)',
-  cardLabelColor: '#93c5fd',
-  cardOptionBg: 'rgba(255,255,255,0.04)',
-  cardOptionBorder: 'rgba(255,255,255,0.09)',
-  cardOptionHoverBorder: 'rgba(37,99,235,0.5)',
-  cardOptionHoverBg: 'rgba(37,99,235,0.09)',
-  cardOptionSelectedBorder: '#2563eb',
-  cardOptionSelectedBg: 'rgba(37,99,235,0.14)',
-  radioBorder: 'rgba(255,255,255,0.28)',
-  primaryBtnBg: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
-  primaryBtnShadow: '0 0 16px rgba(37,99,235,0.35)',
-  stepBg: 'rgba(255,255,255,0.04)',
-  stepBorder: 'rgba(255,255,255,0.08)',
-  stepDotGlow: 'rgba(37,99,235,0.55)',
-  stepText: 'rgba(255,255,255,0.45)',
-  hoverIcon: 'rgba(255,255,255,0.68)',
-  hoverIconBg: 'rgba(255,255,255,0.08)',
-  discordText: 'rgba(255,255,255,0.22)',
-}
-
-const LIGHT = {
-  modalBg: '#FFFFFF',
-  rightPanelBg: '#EFF6FF',
-  border: 'rgba(37,99,235,0.16)',
-  borderSubtle: 'rgba(37,99,235,0.1)',
-  headerBg: 'linear-gradient(135deg, rgba(219,234,254,0.9) 0%, rgba(191,219,254,0.6) 100%)',
-  headerBorder: 'rgba(37,99,235,0.14)',
-  avatarBg: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
-  avatarGlow: '0 0 12px rgba(37,99,235,0.4)',
-  badgeBg: 'rgba(37,99,235,0.1)',
-  badgeColor: '#1d4ed8',
-  badgeBorder: 'rgba(37,99,235,0.22)',
-  accentBar: 'linear-gradient(90deg, #1e40af 0%, #2563eb 55%, transparent 100%)',
-  onlineDotBorder: '#FFFFFF',
-  text: '#0f172a',
-  textMuted: '#475569',
-  textSubtle: '#94a3b8',
-  msgBubbleBg: '#F0F6FF',
-  msgBubbleBorder: 'rgba(37,99,235,0.1)',
-  msgBubbleAccent: 'rgba(37,99,235,0.4)',
-  userBubbleBg: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
-  userBubbleShadow: '0 2px 14px rgba(29,78,216,0.3)',
-  chipBorder: 'rgba(37,99,235,0.25)',
-  chipBg: 'rgba(37,99,235,0.07)',
-  chipColor: '#1d4ed8',
-  chipHoverBg: 'rgba(37,99,235,0.14)',
-  chipHoverBorder: 'rgba(37,99,235,0.45)',
-  inputBg: '#F0F6FF',
-  inputBorder: 'rgba(37,99,235,0.15)',
-  inputFocusBorder: 'rgba(37,99,235,0.5)',
-  inputFocusShadow: '0 0 0 3px rgba(37,99,235,0.1)',
-  inputPlaceholder: '#94a3b8',
-  sendBtnBg: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
-  scrollbar: 'rgba(37,99,235,0.18) transparent',
-  typingDot: '#2563eb',
-  speakActive: '#1d4ed8',
-  modalBorder: 'rgba(37,99,235,0.14)',
-  modalShadow: '0 0 0 1px rgba(37,99,235,0.06), 0 24px 80px rgba(0,0,0,0.14), 0 0 60px rgba(37,99,235,0.05)',
-  cardBg: '#FFFFFF',
-  cardBorder: 'rgba(37,99,235,0.12)',
-  cardLabelColor: '#1d4ed8',
-  cardOptionBg: '#FFFFFF',
-  cardOptionBorder: 'rgba(37,99,235,0.12)',
-  cardOptionHoverBorder: 'rgba(37,99,235,0.4)',
-  cardOptionHoverBg: 'rgba(37,99,235,0.05)',
-  cardOptionSelectedBorder: '#2563eb',
-  cardOptionSelectedBg: 'rgba(37,99,235,0.09)',
-  radioBorder: '#cbd5e1',
-  primaryBtnBg: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
-  primaryBtnShadow: '0 0 16px rgba(37,99,235,0.25)',
-  stepBg: 'rgba(37,99,235,0.04)',
-  stepBorder: 'rgba(37,99,235,0.1)',
-  stepDotGlow: 'rgba(37,99,235,0.4)',
-  stepText: '#64748b',
-  hoverIcon: '#1e3a8a',
-  hoverIconBg: 'rgba(37,99,235,0.08)',
-  discordText: '#94a3b8',
-}
-
-type Th = typeof DARK
-const ThemeCtx = createContext<{ t: Th; mode: ColorMode }>(({ t: DARK, mode: 'dark' }))
-const useTheme = () => useContext(ThemeCtx)
+const ThemeCtx = CoreAIThemeCtx
+const useTheme = useCoreAITheme
 
 // ─── Initial messages ─────────────────────────────────────────────────────────
 
@@ -444,10 +333,12 @@ function FeesCard({ data, onStructured }: { data: FeesCardPayload; onStructured:
           <span className="text-sm" style={cs.textMuted}>Processing fee</span>
           <span className="text-sm font-medium text-red-400">−{fmt(data.processingFee)}</span>
         </div>
-        <div className="flex justify-between items-center">
-          <span className="text-sm" style={cs.textMuted}>Other charges</span>
-          <span className="text-sm font-medium text-red-400">−{fmt(data.otherCharges)}</span>
-        </div>
+        {data.otherCharges > 0 && (
+          <div className="flex justify-between items-center">
+            <span className="text-sm" style={cs.textMuted}>Other charges</span>
+            <span className="text-sm font-medium text-red-400">−{fmt(data.otherCharges)}</span>
+          </div>
+        )}
         <div className="pt-2.5 flex justify-between items-center" style={{ borderTop: `1px solid ${cs.textSubtle.color}22` }}>
           <span className="text-sm font-semibold" style={cs.text}>You receive</span>
           <span className="text-lg font-bold text-emerald-400">{fmt(data.netAmount)}</span>
@@ -617,7 +508,7 @@ function PlanSelectionCard({ data, onStructured }: { data: PlanSelectionCardPayl
 function EnrollmentContributionCard({ data, onStructured }: { data: EnrollmentContributionPayload; onStructured: (p: CoreAIStructuredPayload) => void }) {
   const cs = useCardStyles()
   const [contrib, setContrib] = useState(data.contributionValue)
-  const annualContrib = Math.round((data.estimatedAnnualSavings / 100) * contrib * 12)
+  const annualContrib = data.annualSalary != null ? estimatedAnnualSavings(contrib, data.annualSalary, data.age) : Math.round((data.estimatedAnnualSavings * contrib) / Math.max(1, data.contributionValue))
   const matchedPct = Math.min(contrib, data.employerMatchPercent)
 
   return (
@@ -751,12 +642,14 @@ function WithdrawalTypeCard({ data, onStructured }: { data: WithdrawalTypeCardPa
 function WithdrawalSliderCard({ data, onStructured }: { data: WithdrawalSliderPayload; onStructured: (p: CoreAIStructuredPayload) => void }) {
   const cs = useCardStyles()
   const [amt, setAmt] = useState(data.value)
-  const tax = Math.round(amt * 0.1)
+  const withholding = data.withholdingPct ?? 10
+  const tax = Math.round((amt * withholding) / 100)
   const net = amt - tax
+  const typeLabel = data.withdrawalTypeLabel ?? data.withdrawalType?.replace(/_/g, ' ')
 
   return (
     <div className="space-y-4">
-      <p style={cs.label}>Withdrawal Amount{data.withdrawalType ? ` · ${data.withdrawalType.replace(/_/g, ' ')}` : ''}</p>
+      <p style={cs.label}>Withdrawal Amount{typeLabel ? ` · ${typeLabel}` : ''}</p>
       <div className="p-4 rounded-2xl" style={{ ...cs.surface, borderColor: 'rgba(251,146,60,0.25)', background: 'rgba(251,146,60,0.08)' }}>
         <p className="text-xs mb-0.5" style={cs.textSubtle}>You withdraw</p>
         <p className="text-3xl font-bold" style={cs.text}>{fmt(amt)}</p>
@@ -770,7 +663,7 @@ function WithdrawalSliderCard({ data, onStructured }: { data: WithdrawalSliderPa
       </div>
       <div className="space-y-2.5">
         <div className="flex justify-between items-center">
-          <span className="text-sm" style={cs.textMuted}>Est. 10% withholding tax</span>
+          <span className="text-sm" style={cs.textMuted}>Est. tax withheld ({Math.round(withholding * 10) / 10}%)</span>
           <span className="text-sm font-medium text-red-400">−{fmt(tax)}</span>
         </div>
         <div className="flex justify-between items-center pt-2.5" style={{ borderTop: `1px solid ${cs.textSubtle.color}22` }}>
@@ -794,9 +687,9 @@ function WithdrawalReviewCard({ data, onStructured }: { data: WithdrawalReviewPa
         <p style={cs.label}>Withdrawal Review</p>
       </div>
       <div className="space-y-2.5">
-        {data.withdrawalType && <div className="flex justify-between items-center"><span className="text-sm" style={cs.textMuted}>Type</span><span className="text-sm font-medium capitalize" style={cs.text}>{data.withdrawalType.replace(/_/g, ' ')}</span></div>}
+        {data.withdrawalType && <div className="flex justify-between items-center"><span className="text-sm" style={cs.textMuted}>Type</span><span className={`text-sm font-medium ${data.withdrawalTypeLabel ? '' : 'capitalize'}`} style={cs.text}>{data.withdrawalTypeLabel ?? data.withdrawalType.replace(/_/g, ' ')}</span></div>}
         <div className="flex justify-between items-center"><span className="text-sm" style={cs.textMuted}>Gross amount</span><span className="text-sm font-medium" style={cs.text}>{fmt(data.amount)}</span></div>
-        <div className="flex justify-between items-center"><span className="text-sm" style={cs.textMuted}>Tax withheld (10%)</span><span className="text-sm font-medium text-red-400">−{fmt(data.tax)}</span></div>
+        <div className="flex justify-between items-center"><span className="text-sm" style={cs.textMuted}>Tax withheld ({Math.round((data.withholdingPct ?? 10) * 10) / 10}%)</span><span className="text-sm font-medium text-red-400">−{fmt(data.tax)}</span></div>
         {data.method && <div className="flex justify-between items-center"><span className="text-sm" style={cs.textMuted}>Delivery</span><span className="text-sm font-medium" style={cs.text}>{data.method === 'eft' ? 'Bank transfer (ACH)' : 'Check by mail'}</span></div>}
         <div className="pt-2.5 flex justify-between items-center" style={{ borderTop: `1px solid ${cs.textSubtle.color}22` }}>
           <span className="text-sm font-bold" style={cs.text}>You receive</span>
@@ -891,7 +784,10 @@ function RebalanceReviewCard({ data, onStructured }: { data: RebalanceReviewPayl
         <p style={cs.label}>Trade Preview · {data.targetPreset.label}</p>
       </div>
       <div className="space-y-2">
-        {data.targetPreset.funds.map((target) => {
+        {[
+          ...data.targetPreset.funds,
+          ...data.currentAllocation.filter((f) => !data.targetPreset.funds.some((tf) => tf.ticker === f.ticker)).map((f) => ({ fund: f.fund, ticker: f.ticker, percent: 0 })),
+        ].map((target) => {
           const current = data.currentAllocation.find((f) => f.ticker === target.ticker)
           const currentPct = current?.percent ?? 0
           const diff = target.percent - currentPct
@@ -1091,19 +987,46 @@ function InteractivePanel({ msg, onStructured }: { msg: ChatMessage; onStructure
   }
 }
 
+// ─── Header and message actions ──────────────────────────────────────────────
+
+function HeaderButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <Button type="button" variant="ghost" size="icon" onClick={onClick} aria-label={label} className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground">
+      {children}
+    </Button>
+  )
+}
+
+function MessageAction({ label, onClick, className, children }: { label: string; onClick: () => void; className?: string; children: ReactNode }) {
+  return (
+    <Button type="button" variant="ghost" size="icon" onClick={onClick} aria-label={label}
+      className={cn('h-6 w-6 rounded-lg text-muted-foreground [&_svg]:size-3', className)}>
+      {children}
+    </Button>
+  )
+}
+
 // ─── Main Panel ───────────────────────────────────────────────────────────────
 
 export function CoreAIPanel() {
   const { isChatOpen, closeChat } = useAIStore()
   const navigate = useNavigate()
   const location = useLocation()
-  const [colorMode, setColorMode] = useState<ColorMode>('dark')
+  const { t: tr } = useTranslation()
+  // A task conversation (a loan or withdrawal, opened from its card) shows in place of the general one
+  const taskMode = useAIStore((s) => s.chatMode) === 'task'
+  const task = useAssistant((s) => s.task)
+  // Light or dark with the rest of the portal; the header's theme button switches the portal's theme
+  const { resolvedMode, setMode } = usePortalTheme()
+  const colorMode: ColorMode = resolvedMode
   const [isFullscreen, setIsFullscreen] = useState(false)
+  // Full screen on phones; on larger screens the panel, which can be made full screen
+  const isPhone = useMediaQuery('(max-width: 639px)')
+  const full = isFullscreen || isPhone
   const t = colorMode === 'dark' ? DARK : LIGHT
   const [messages, setMessages] = useState<ChatMessage[]>(() => buildInitialMessages(location.pathname))
   const [input, setInput] = useState('')
   const [isTyping, setIsTyping] = useState(false)
-  const [inputFocused, setInputFocused] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set())
   const [dislikedIds, setDislikedIds] = useState<Set<string>>(new Set())
@@ -1122,7 +1045,7 @@ export function CoreAIPanel() {
     return null
   }, [messages])
 
-  const hasPanel = activePanelMsg != null
+  const hasPanel = !taskMode && activePanelMsg != null
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, isTyping])
   useEffect(() => { if (isChatOpen) setTimeout(() => inputRef.current?.focus(), 150) }, [isChatOpen])
@@ -1209,7 +1132,25 @@ export function CoreAIPanel() {
     setTimeout(() => setCopiedId(null), 2000)
   }
 
+  /** Leaves the chat for a page: the form, or support */
+  const leaveTo = useCallback((to: string) => { closeChat(); setTimeout(() => navigate(to), 150) }, [closeChat, navigate])
+
+  /** The message box sends to the task conversation in task mode, to Core AI otherwise */
+  const submit = (text: string) => {
+    if (!taskMode) return void sendMessage(text)
+    if (!text.trim()) return
+    void useAssistant.getState().send(text)
+    setInput('')
+  }
+
   const handleReset = () => {
+    if (taskMode) {
+      const a = useAssistant.getState()
+      if (a.task === 'loan') a.resetLoan()
+      else a.resetWithdrawal()
+      setInput('')
+      return
+    }
     setMessages(buildInitialMessages(location.pathname))
     setFlowState(null)
     setInput('')
@@ -1242,87 +1183,71 @@ export function CoreAIPanel() {
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.96, y: 12 }}
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              className={`pointer-events-none fixed inset-0 z-50 flex items-center justify-center ${isFullscreen ? '' : 'p-4'}`}
+              className={`pointer-events-none fixed inset-0 z-50 flex items-center justify-center ${full ? '' : 'p-4'}`}
             >
               <motion.div
-                className="pointer-events-auto flex overflow-hidden"
+                className={cn('pointer-events-auto flex overflow-hidden bg-background text-foreground', !full && 'border border-border')}
                 initial={{ opacity: 0, width: 520 }}
                 animate={{
                   opacity: 1,
-                  width: isFullscreen ? '100vw' : hasPanel ? 900 : 520,
-                  borderRadius: isFullscreen ? 0 : 24,
+                  width: full ? '100vw' : hasPanel ? 900 : 520,
+                  borderRadius: full ? 0 : 24,
                 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.38, ease: [0.25, 0.46, 0.45, 0.94], opacity: { duration: 0.12 } }}
                 style={{
-                  maxWidth: isFullscreen ? '100vw' : '95vw',
-                  height: isFullscreen ? '100vh' : '85vh',
-                  maxHeight: isFullscreen ? '100vh' : '720px',
-                  background: t.modalBg,
-                  border: isFullscreen ? 'none' : `1px solid ${t.modalBorder}`,
-                  boxShadow: isFullscreen ? 'none' : t.modalShadow,
+                  maxWidth: full ? '100vw' : '95vw',
+                  height: full ? '100dvh' : '85vh',
+                  maxHeight: full ? '100dvh' : '720px',
+                  boxShadow: full ? 'none' : t.modalShadow,
                 }}
               >
                 {/* ── Left: Chat ── */}
-                <div className="flex flex-col flex-1 min-w-0" style={{ borderRight: `1px solid ${t.borderSubtle}` }}>
+                <div className={cn('flex min-w-0 flex-1 flex-col', hasPanel && 'border-r border-border')} data-chat={taskMode ? task : undefined}>
 
-                  {/* Header */}
-                  <div className="flex shrink-0 items-center justify-between px-5 py-4"
-                    style={{ background: t.headerBg, borderBottom: `1px solid ${t.headerBorder}` }}>
-                    <div className="flex items-center gap-3">
-                      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl"
-                        style={{ background: t.avatarBg, boxShadow: t.avatarGlow }}>
-                        <Sparkles className="h-4 w-4 text-white" />
-                        <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400"
-                          style={{ border: `2px solid ${t.onlineDotBorder}` }} />
+                  {/* Header: compact for a task conversation */}
+                  <div className={cn('flex shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/40', taskMode ? 'px-4 py-2.5' : 'px-5 py-4')}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="relative shrink-0">
+                        <CoreAIAvatar size="md" />
+                        <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-400" />
                       </div>
-                      <div>
+                      {taskMode ? <TaskTitle /> : (
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="text-sm font-bold" style={{ color: t.text }}>Core AI</p>
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                            style={{ background: t.badgeBg, color: t.badgeColor, border: `1px solid ${t.badgeBorder}` }}>Beta</span>
+                          <p className="text-sm font-bold text-foreground">Core AI</p>
+                          <Badge variant="outline" className="border-ring/30 bg-accent px-1.5 py-0 text-[10px] text-accent-foreground">Beta</Badge>
                         </div>
-                        <p className="text-xs" style={{ color: t.textMuted }}>Your retirement assistant</p>
+                        <p className="text-xs text-muted-foreground">Your retirement assistant</p>
                       </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1">
-                      <button type="button" onClick={() => setColorMode((m) => m === 'dark' ? 'light' : 'dark')}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl transition-all"
-                        style={{ color: t.textMuted }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = t.hoverIcon; (e.currentTarget as HTMLButtonElement).style.background = t.hoverIconBg }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = t.textMuted; (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}
-                        aria-label="Toggle theme">
-                        {colorMode === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                      </button>
-                      <button type="button" onClick={handleReset}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl transition-all"
-                        style={{ color: t.textMuted }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = t.hoverIcon; (e.currentTarget as HTMLButtonElement).style.background = t.hoverIconBg }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = t.textMuted; (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}
-                        aria-label="New conversation">
-                        <History className="h-4 w-4" />
-                      </button>
-                      <button type="button" onClick={() => setIsFullscreen((f) => !f)}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl transition-all"
-                        style={{ color: t.textMuted }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = t.hoverIcon; (e.currentTarget as HTMLButtonElement).style.background = t.hoverIconBg }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = t.textMuted; (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}
-                        aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}>
-                        {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-                      </button>
-                      <button type="button" onClick={closeChat}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl transition-all"
-                        style={{ color: t.textMuted }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = t.hoverIcon; (e.currentTarget as HTMLButtonElement).style.background = t.hoverIconBg }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = t.textMuted; (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}
-                        aria-label="Close">
-                        <X className="h-4 w-4" />
-                      </button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <HeaderButton label="Toggle theme" onClick={() => setMode(colorMode === 'dark' ? 'light' : 'dark')}>
+                        {colorMode === 'dark' ? <Sun /> : <Moon />}
+                      </HeaderButton>
+                      <HeaderButton label="New conversation" onClick={handleReset}>
+                        <History />
+                      </HeaderButton>
+                      {!isPhone && (
+                      <HeaderButton label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'} onClick={() => setIsFullscreen((f) => !f)}>
+                        {isFullscreen ? <Minimize2 /> : <Maximize2 />}
+                      </HeaderButton>
+                      )}
+                      <HeaderButton label="Close" onClick={closeChat}>
+                        <X />
+                      </HeaderButton>
                     </div>
                   </div>
 
-                  {/* Messages */}
-                  <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4"
+                  {/* Messages: one scrolling transcript */}
+                  {taskMode ? (
+                  <div data-chat-scroll className="min-h-0 flex-1 overflow-y-auto p-4"
+                    style={{ scrollbarWidth: 'thin', scrollbarColor: t.scrollbar }}>
+                    <TaskTranscript onNavigate={leaveTo} />
+                  </div>
+                  ) : (
+                  <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
                     style={{ scrollbarWidth: 'thin', scrollbarColor: t.scrollbar }}>
                     {messages.map((msg, index) => (
                       <motion.div
@@ -1332,126 +1257,85 @@ export function CoreAIPanel() {
                         transition={{ delay: Math.min(index * 0.03, 0.15) }}
                       >
                         {msg.role === 'assistant' ? (
-                          <div className="flex gap-3 max-w-[92%]">
-                            <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl"
-                              style={{ background: t.avatarBg, boxShadow: `0 0 8px ${t.avatarGlow.replace('12px', '8px')}` }}>
-                              <Sparkles className="h-3.5 w-3.5 text-white" />
-                            </div>
-                            <div className="flex flex-col gap-2">
-                              <div className="rounded-2xl rounded-tl-md px-4 py-3"
-                                style={{ background: t.msgBubbleBg, border: `1px solid ${t.msgBubbleBorder}`, borderLeft: `2px solid ${t.msgBubbleAccent}` }}>
-                                <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: t.text }}>
-                                  {msg.content.replace(/\*\*(.*?)\*\*/g, '$1')}
-                                </p>
-                              </div>
+                          <div className="flex max-w-[92%] gap-3">
+                            <CoreAIAvatar />
+                            <div className="flex min-w-0 flex-col gap-2">
+                              <AIBubble>{msg.content.replace(/\*\*(.*?)\*\*/g, '$1')}</AIBubble>
                               {msg.suggestions && msg.suggestions.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5">
                                   {msg.suggestions.map((chip) => (
-                                    <button key={chip} type="button" onClick={() => sendMessage(chip)}
-                                      className="rounded-full px-3 py-1.5 text-xs font-medium transition-all"
-                                      style={{ border: `1px solid ${t.chipBorder}`, background: t.chipBg, color: t.chipColor }}
-                                      onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = t.chipHoverBg; (e.currentTarget as HTMLButtonElement).style.borderColor = t.chipHoverBorder }}
-                                      onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = t.chipBg; (e.currentTarget as HTMLButtonElement).style.borderColor = t.chipBorder }}>
+                                    <SuggestionChip key={chip} onClick={() => sendMessage(chip)}>
                                       {chip}
-                                    </button>
+                                    </SuggestionChip>
                                   ))}
                                 </div>
                               )}
                               {msg.id !== 'welcome-0' && (
                                 <div className="flex items-center gap-0.5 pl-1">
-                                  <button type="button" onClick={() => handleCopy(msg.id, msg.content)}
-                                    className="flex h-6 w-6 items-center justify-center rounded-lg transition-colors"
-                                    style={{ color: t.textSubtle }} aria-label="Copy">
-                                    {copiedId === msg.id ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-                                  </button>
-                                  <button type="button"
-                                    onClick={() => { setLikedIds((p) => { const n = new Set(p); n.add(msg.id); return n }); setDislikedIds((p) => { const n = new Set(p); n.delete(msg.id); return n }) }}
-                                    className="flex h-6 w-6 items-center justify-center rounded-lg transition-colors"
-                                    style={{ color: likedIds.has(msg.id) ? '#34d399' : t.textSubtle }} aria-label="Like">
-                                    <ThumbsUp className="h-3 w-3" />
-                                  </button>
-                                  <button type="button"
-                                    onClick={() => { setDislikedIds((p) => { const n = new Set(p); n.add(msg.id); return n }); setLikedIds((p) => { const n = new Set(p); n.delete(msg.id); return n }) }}
-                                    className="flex h-6 w-6 items-center justify-center rounded-lg transition-colors"
-                                    style={{ color: dislikedIds.has(msg.id) ? '#f87171' : t.textSubtle }} aria-label="Dislike">
-                                    <ThumbsDown className="h-3 w-3" />
-                                  </button>
-                                  <button type="button" onClick={() => isSpeaking ? stop() : speak(msg.content)}
-                                    className="flex h-6 w-6 items-center justify-center rounded-lg transition-colors"
-                                    style={{ color: isSpeaking ? t.speakActive : t.textSubtle }} aria-label={isSpeaking ? 'Stop' : 'Read aloud'}>
-                                    {isSpeaking ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
-                                  </button>
+                                  <MessageAction label="Copy" onClick={() => handleCopy(msg.id, msg.content)}>
+                                    {copiedId === msg.id ? <Check className="text-emerald-500" /> : <Copy />}
+                                  </MessageAction>
+                                  <MessageAction label="Like" className={likedIds.has(msg.id) ? 'text-emerald-500' : undefined}
+                                    onClick={() => { setLikedIds((p) => { const n = new Set(p); n.add(msg.id); return n }); setDislikedIds((p) => { const n = new Set(p); n.delete(msg.id); return n }) }}>
+                                    <ThumbsUp />
+                                  </MessageAction>
+                                  <MessageAction label="Dislike" className={dislikedIds.has(msg.id) ? 'text-destructive' : undefined}
+                                    onClick={() => { setDislikedIds((p) => { const n = new Set(p); n.add(msg.id); return n }); setLikedIds((p) => { const n = new Set(p); n.delete(msg.id); return n }) }}>
+                                    <ThumbsDown />
+                                  </MessageAction>
+                                  <MessageAction label={isSpeaking ? 'Stop' : 'Read aloud'} className={isSpeaking ? 'text-primary' : undefined}
+                                    onClick={() => isSpeaking ? stop() : speak(msg.content)}>
+                                    {isSpeaking ? <VolumeX /> : <Volume2 />}
+                                  </MessageAction>
                                 </div>
                               )}
                             </div>
                           </div>
                         ) : (
-                          <div className="flex justify-end">
-                            <div className="max-w-[78%] rounded-2xl rounded-tr-md px-4 py-3"
-                              style={{ background: t.userBubbleBg, boxShadow: t.userBubbleShadow }}>
-                              <p className="text-sm leading-relaxed text-white">{msg.content}</p>
-                            </div>
-                          </div>
+                          <UserBubble>{msg.content}</UserBubble>
                         )}
                       </motion.div>
                     ))}
 
-                    {isTyping && (
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl" style={{ background: t.avatarBg }}>
-                          <Sparkles className="h-3.5 w-3.5 text-white" />
-                        </div>
-                        <div className="flex items-center gap-1 rounded-2xl rounded-tl-md px-4 py-3"
-                          style={{ background: t.msgBubbleBg, border: `1px solid ${t.msgBubbleBorder}` }}>
-                          {[0, 1, 2].map((i) => (
-                            <div key={i} className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ backgroundColor: t.typingDot, animationDelay: `${i * 0.12}s` }} />
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    {isTyping && <TypingBubble />}
                     <div ref={bottomRef} />
                   </div>
+                  )}
 
-                  {/* Input */}
-                  <div className="shrink-0 p-4" style={{ borderTop: `1px solid ${t.borderSubtle}` }}>
-                    <div className="flex items-center gap-2 rounded-2xl px-4 py-3 transition-all duration-150"
-                      style={{
-                        background: t.inputBg,
-                        border: `1px solid ${inputFocused ? t.inputFocusBorder : t.inputBorder}`,
-                        boxShadow: inputFocused ? t.inputFocusShadow : 'none',
-                      }}>
+                  {/* Message box, pinned at the bottom */}
+                  <div className="shrink-0 border-t border-border p-4">
+                    <div className="flex items-center gap-1 rounded-2xl border border-input bg-background p-1.5 transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25">
                       {voiceSupported && (
-                        <button type="button" onClick={toggleVoice}
-                          className="shrink-0 transition-colors"
-                          style={{ color: isListening ? '#f87171' : t.textMuted }}
+                        <Button type="button" variant="ghost" size="icon" onClick={toggleVoice}
+                          className={cn('h-8 w-8 shrink-0 rounded-xl', isListening ? 'text-destructive' : 'text-muted-foreground')}
                           aria-label={isListening ? 'Stop listening' : 'Voice input'}>
-                          {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                        </button>
+                          {isListening ? <MicOff /> : <Mic />}
+                        </Button>
                       )}
-                      <input
+                      <Input
                         ref={inputRef}
                         type="text"
-                        placeholder={isListening ? 'Listening…' : 'Ask Core AI anything…'}
-                        className="flex-1 bg-transparent text-sm outline-none"
-                        style={{ color: t.text }}
+                        placeholder={isListening ? 'Listening…' : taskMode ? tr(`assist.placeholder_${task}`) : 'Ask Core AI anything…'}
+                        aria-label={taskMode ? tr('assist.composer_label') : 'Message Core AI'}
+                        className="h-8 flex-1 border-0 bg-transparent px-2 text-sm text-foreground focus-visible:ring-0 md:text-sm"
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessage(input)}
-                        onFocus={() => setInputFocused(true)}
-                        onBlur={() => setInputFocused(false)}
+                        onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && submit(input)}
                       />
-                      <button
+                      {/* A soft tint: on a review the one solid blue button is the confirmation */}
+                      <Button
                         type="button"
-                        onClick={() => sendMessage(input)}
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => submit(input)}
                         disabled={!input.trim() || isTyping}
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-                        style={{ background: t.sendBtnBg }}
+                        className="h-8 w-8 shrink-0 rounded-xl bg-accent text-accent-foreground hover:bg-accent/70"
                         aria-label="Send">
-                        <Send className="h-3.5 w-3.5 text-white" />
-                      </button>
+                        <Send />
+                      </Button>
                     </div>
-                    <p className="mt-2 text-center text-[10px]" style={{ color: t.discordText }}>
-                      Core AI can make mistakes. Please verify important information.
+                    <p className="mt-2 text-center text-[10px] text-muted-foreground">
+                      {taskMode ? tr('assist.composer_note') : 'Core AI can make mistakes. Please verify important information.'}
                     </p>
                   </div>
                 </div>

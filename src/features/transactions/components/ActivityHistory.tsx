@@ -1,3 +1,4 @@
+import { planAccount } from '@/features/portfolio/portfolioData'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
@@ -7,7 +8,7 @@ import { useEnrollmentDraftStore } from '@/core/store/enrollmentDraftStore'
 import { useProfileStore } from '@/features/profile/profileStore'
 import { useElectionsStore } from '@/features/plan/electionsStore'
 import { GenerateStatementDialog } from '@/features/documents/GenerateStatementDialog'
-import { DOC_PLANS } from '@/features/documents/buildDocuments'
+import { docPlans } from '@/features/documents/buildDocuments'
 import { buildActivity, groupOf, type ActivityGroup } from '../activityData'
 
 const GROUPS: (ActivityGroup | 'all')[] = ['all', 'deferral', 'employer', 'other']
@@ -27,10 +28,10 @@ export function ActivityHistory({ limit }: { limit?: number } = {}) {
   const [generating, setGenerating] = useState(false)
   const [showAll, setShowAll] = useState(false)
 
-  const rows = useMemo(() => buildActivity({ deferral, salary, frequency, balance: 274_200.82, now }), [deferral, salary, frequency, now])
+  const rows = useMemo(() => buildActivity({ deferral, salary, frequency, balance: planAccount().balance, now }), [deferral, salary, frequency, now])
   const visible = rows.filter((r) => (group === 'all' || groupOf(r.kind) === group) && (!planId || r.planId === planId))
   const shown = limit && !showAll ? visible.slice(0, limit) : visible
-  const planName = (id: string) => DOC_PLANS.find((p) => p.id === id)?.name ?? id
+  const planName = (id: string) => docPlans().find((p) => p.id === id)?.name ?? id
   const money = (v: number) => `$${v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
   return (
@@ -48,7 +49,7 @@ export function ActivityHistory({ limit }: { limit?: number } = {}) {
             <span className="sr-only">{t('activity.filter_plan')}</span>
             <select value={planId} onChange={(e) => setPlanId(e.target.value)} className="h-9 rounded-full border border-slate-200 bg-white px-3.5 text-[13px] text-text-primary dark:border-white/15 dark:bg-white/5">
               <option value="">{t('documents.filters.all')}</option>
-              {DOC_PLANS.map((p) => (
+              {docPlans().map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>

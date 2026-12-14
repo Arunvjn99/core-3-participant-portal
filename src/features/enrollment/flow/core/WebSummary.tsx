@@ -51,6 +51,13 @@ export interface WebSummaryProps {
   /** The most of pay the plan matches, percent */
   cap: number
   matchIntro: string
+  /** The plan, under the page title */
+  planName: string
+  planType: string
+  /** The chart's balance axis: round values and how they're written, and the age half way to retirement */
+  yTicks: number[]
+  tickLabel: (v: number) => string
+  midAge: number
   /** How the plan pays the match: a year-end true-up, and years of service until it is fully yours (0 = right away) */
   trueUp: boolean
   vestingYears: number
@@ -153,9 +160,16 @@ export function WebSummary(p: WebSummaryProps) {
 
   return (
     <div className="mx-auto w-full max-w-[1040px] space-y-4">
-      {/* One switch for every amount on the page */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-text-secondary">{t('enrollment.core.web.intro')}</p>
+      {/* Title and plan, with one switch for every amount on the page */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[22px] font-bold leading-tight tracking-tight text-text-primary">{t('enrollment.core.web.title')}</h2>
+          <p className="mt-0.5 text-[14px] font-semibold text-text-primary">
+            {p.planName}
+            <span className="font-normal text-text-secondary">{` · ${p.planType}`}</span>
+          </p>
+          <p className="mt-1 text-[13px] text-text-secondary">{t('enrollment.core.web.intro')}</p>
+        </div>
         <div role="group" aria-label={t('enrollment.core.web.period_label')} className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-white/[0.08]">
           {periodsShown.map((k) => (
             <button
@@ -225,17 +239,38 @@ export function WebSummary(p: WebSummaryProps) {
             <span className="text-[34px] font-bold leading-none tracking-tight tabular-nums text-text-primary">{p.compact(p.projected)}</span>
             <span className="text-[12px] text-text-secondary">{`${t('enrollment.core.not_guaranteed')} · ${t('enrollment.core.proj_basis', { rate: p.growthPct })}`}</span>
           </p>
-          {/* The chart's line is drawn to fill this box, so its height is set here */}
-          <div className="mt-4 h-[150px] [&_svg]:h-full">
-            <ProjectionChart
-              points={p.series}
-              startAge={p.age}
-              height={150}
-              yMax={p.yMax}
-              format={p.compact}
-              label={t('enrollment.core.chart_label')}
-              pointLabel={(a, value) => t('enrollment.core.chart_point', { age: a, value })}
-            />
+          {/* Balance (y) by age (x), each axis named; the line is drawn to fill the plot, so its height is set here */}
+          <div className="mt-4 flex gap-1">
+            <span className="flex w-4 shrink-0 items-center justify-center pb-10" aria-hidden>
+              <span className="-rotate-90 whitespace-nowrap text-[11px] font-medium text-text-secondary">{t('enrollment.core.web.axis_balance')}</span>
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="relative h-[150px] pl-11">
+                {p.yTicks.map((v) => (
+                  <div key={v} className="pointer-events-none absolute inset-x-0" style={{ top: `${(1 - v / p.yMax) * 100}%` }} aria-hidden>
+                    <span className="absolute left-0 w-9 -translate-y-1/2 text-right text-[11px] leading-none tabular-nums text-text-secondary">{p.tickLabel(v)}</span>
+                    <span className={cn('absolute left-11 right-0 border-t', v === 0 ? 'border-slate-300 dark:border-white/20' : 'border-dashed border-slate-200 dark:border-white/10')} />
+                  </div>
+                ))}
+                <div className="relative h-full [&_svg]:!h-full">
+                  <ProjectionChart
+                    points={p.series}
+                    startAge={p.age}
+                    height={150}
+                    yMax={p.yMax}
+                    format={p.compact}
+                    label={t('enrollment.core.chart_label')}
+                    pointLabel={(a, value) => t('enrollment.core.chart_point', { age: a, value })}
+                  />
+                </div>
+              </div>
+              <div className="mt-2 flex justify-between pl-11 text-[11px] tabular-nums text-text-secondary" aria-hidden>
+                <span>{t('enrollment.core.today', { age: p.age })}</span>
+                <span>{t('enrollment.core.at_age', { age: p.midAge })}</span>
+                <span>{t('enrollment.core.at_age', { age: p.retireAge })}</span>
+              </div>
+              <p className="mt-1 pl-11 text-center text-[11px] font-medium text-text-secondary" aria-hidden>{t('enrollment.core.web.axis_age')}</p>
+            </div>
           </div>
         </div>
       </section>
@@ -443,7 +478,7 @@ export function WebSummary(p: WebSummaryProps) {
               <tfoot>
                 <tr className="text-[12px]">
                   <th scope="row" className="pt-2.5 pr-3 text-left font-semibold text-text-secondary">{t('enrollment.core.web.fund_in', { period: periodInTitle })}</th>
-                  <td className="hidden pt-2.5 pl-3 text-right font-semibold tabular-nums text-text-primary md:table-cell">{p.money(ofYear(groupsTotal))}</td>
+                  <td className="hidden md:table-cell" aria-hidden />
                   {p.fundGroups.map((g) => (
                     <td key={g.key} className="pt-2.5 pl-2 text-right font-semibold tabular-nums text-text-primary sm:pl-3">{p.money(ofYear(g.yearly))}</td>
                   ))}

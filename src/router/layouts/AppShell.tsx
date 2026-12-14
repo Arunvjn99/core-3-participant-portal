@@ -1,3 +1,4 @@
+import { useElectionsStore } from '@/features/plan/electionsStore'
 import { useEffect, useState, useRef } from 'react'
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
@@ -142,6 +143,7 @@ export function AppShell() {
 
   const handleSignOut = async () => {
     useEnrollmentDraftStore.getState().resetEnrollment()
+    useElectionsStore.getState().reset()
     try {
       const p = useEnrollmentDraftStore.persist
       if (p?.clearStorage) {

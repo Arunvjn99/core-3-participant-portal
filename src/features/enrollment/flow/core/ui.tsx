@@ -425,11 +425,19 @@ export function InfoTip({ label, text, side = 'top', wide = false, align = 'cent
 }
 
 /** A side panel on wide screens and a bottom sheet on phones, for focused edits. */
-export function Sheet({ open, onClose, title, subtitle, children, footer, wide = false, stacked = false, preview = false }: { open: boolean; onClose: () => void; title: string; subtitle?: string; children: React.ReactNode; footer?: React.ReactNode; /** true: a wide document panel; 'md': room for two columns */ wide?: boolean | 'md'; stacked?: boolean; /** A light, unblurred backdrop, so the page behind stays readable while it updates live */ preview?: boolean }) {
+/**
+ * A slide-out panel: from small screens up it slides in from the right and runs the full height of the window,
+ * flush with its edge; on phones it rises from the bottom. The page behind gets only a light tint, never a blur, so
+ * the plan stays readable while it updates live.
+ */
+export function Sheet({ open, onClose, title, subtitle, children, footer, wide = false, stacked = false }: { open: boolean; onClose: () => void; title: string; subtitle?: string; children: React.ReactNode; footer?: React.ReactNode; /** true: a wide document panel; 'md': room for two columns */ wide?: boolean | 'md'; stacked?: boolean }) {
   const { t } = useTranslation()
   const reduce = useReducedMotion()
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
+  /** Phones get a bottom sheet; anything wider a panel from the right */
+  const fromRight = typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches
+  const offscreen = fromRight ? { x: '100%' } : { y: '100%' }
   const closeRef = useRef(onClose)
   useEffect(() => {
     closeRef.current = onClose
@@ -471,17 +479,20 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, wide =
     <AnimatePresence>
       {open && (
         <motion.div className={cn('fixed inset-0 flex items-end justify-end sm:items-stretch', stacked ? 'z-[80]' : 'z-[70]')} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-          <button type="button" aria-label={t('enrollment.core.close')} onClick={onClose} className={cn('absolute inset-0 cursor-default', preview ? 'bg-slate-900/10' : 'bg-slate-900/25 backdrop-blur-[2px]')} />
+          <button type="button" aria-label={t('enrollment.core.close')} onClick={onClose} className="absolute inset-0 cursor-default bg-slate-900/10 dark:bg-black/30" />
           <motion.div
             ref={panel}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            initial={reduce ? { opacity: 0 } : { x: 32, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={reduce ? { opacity: 0 } : { x: 32, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 40 }}
-            className={cn('relative flex w-full flex-col rounded-t-[20px] bg-white shadow-[0_24px_64px_rgba(15,23,42,0.18)] sm:m-3 sm:max-h-none sm:rounded-[20px] dark:bg-gray-900', wide === 'md' ? 'max-h-[88vh] sm:w-[min(780px,calc(100vw-24px))]' : wide ? 'max-h-[94vh] sm:w-[min(980px,calc(100vw-24px))]' : 'max-h-[88vh] sm:w-[440px]')}
+            initial={reduce ? { opacity: 0 } : offscreen}
+            animate={reduce ? { opacity: 1 } : { x: 0, y: 0 }}
+            exit={reduce ? { opacity: 0 } : offscreen}
+            transition={{ type: 'tween', duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className={cn(
+              'relative flex w-full flex-col rounded-t-[20px] bg-white shadow-[-12px_0_40px_-12px_rgba(15,23,42,0.25)] sm:h-full sm:max-h-none sm:rounded-none sm:border-l sm:border-slate-200 dark:bg-gray-900 dark:sm:border-gray-800',
+              wide === 'md' ? 'max-h-[88vh] sm:w-[min(780px,100vw)]' : wide ? 'max-h-[94vh] sm:w-[min(980px,100vw)]' : 'max-h-[88vh] sm:w-[440px]',
+            )}
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 pb-4 pt-5 dark:border-gray-800">
               <div className="min-w-0">
