@@ -11,8 +11,8 @@ import { CenterCard } from './centerParts'
 
 /**
  * What a recordkeeper's participant site shows once someone has a loan: the open loans as a plain table (balance,
- * payment, next payment, payoff date) with Pay Off and Change Payment on each, the plan's loan rules as a list of
- * facts, and the other requests as plain links. No icon tiles. Every request opens a service request with the topic
+ * payment, next payment, payoff date), the plan's loan rules as a list of facts, and the other requests as plain
+ * links. No icon tiles. Every request opens a service request with the topic
  * filled in; every figure comes from `planLoans.ts` and `LOAN_RULES`, the same sources as the balances and the loan form.
  */
 
@@ -47,16 +47,6 @@ export function YourLoans() {
   const monthly = loans.reduce((s, l) => s + l.payment, 0)
   const monthYear = (d: Date) => d.toLocaleDateString(getAppDateLocale(), { month: 'short', year: 'numeric' })
 
-  const actions = (l: LoanRow) => (
-    <>
-      <Link to={requestTo('loan_payoff')} aria-label={t('tx.center.pay_off_aria', { loan: l.name, ref: l.ref })} className={cn(TEXT_LINK, 'text-[13px]')}>
-        {t('tx.center.pay_off')}
-      </Link>
-      <Link to={requestTo('loan_payment')} aria-label={t('tx.center.change_payment_aria', { loan: l.name, ref: l.ref })} className={cn(TEXT_LINK, 'text-[13px]')}>
-        {t('tx.center.change_payment')}
-      </Link>
-    </>
-  )
   const th = cn('px-4 py-2.5 text-[12px] font-medium', MUTED_TEXT)
   const strong = cn('block text-[14px] font-semibold tabular-nums', HEADING)
   const sub = cn('mt-0.5 block text-[12px]', MUTED_TEXT)
@@ -76,12 +66,11 @@ export function YourLoans() {
           <table className="hidden w-full table-fixed text-left xl:table">
             <caption className="sr-only">{t('tx.center.your_loans')}</caption>
             <colgroup>
-              <col className="w-[30%]" />
-              <col className="w-[14%]" />
-              <col className="w-[12%]" />
+              <col className="w-[32%]" />
+              <col className="w-[17%]" />
               <col className="w-[15%]" />
-              <col className="w-[15%]" />
-              <col className="w-[14%]" />
+              <col className="w-[18%]" />
+              <col className="w-[18%]" />
             </colgroup>
             <thead className={cn('border-y bg-slate-50/80 dark:bg-white/[0.03]', LINE)}>
               <tr>
@@ -89,10 +78,7 @@ export function YourLoans() {
                 <th scope="col" className={cn(th, 'text-right')}>{t('tx.center.col_balance')}</th>
                 <th scope="col" className={cn(th, 'text-right')}>{t('tx.center.col_payment')}</th>
                 <th scope="col" className={th}>{t('tx.center.col_next')}</th>
-                <th scope="col" className={th}>{t('tx.center.col_payoff')}</th>
-                <th scope="col" className={cn(th, 'pr-6')}>
-                  <span className="sr-only">{t('tx.center.col_actions')}</span>
-                </th>
+                <th scope="col" className={cn(th, 'pr-6')}>{t('tx.center.col_payoff')}</th>
               </tr>
             </thead>
             <tbody className={cn('divide-y', 'divide-slate-200/80 dark:divide-white/10')}>
@@ -114,12 +100,9 @@ export function YourLoans() {
                     <span className={strong}>{txDate(l.next)}</span>
                     <span className={sub}>{t('tx.center.loan_from_pay')}</span>
                   </td>
-                  <td className="px-4 py-4">
+                  <td className="py-4 pl-4 pr-6">
                     <span className={strong}>{monthYear(l.payoff)}</span>
                     <span className={sub}>{t('tx.center.loan_left', { count: l.paymentsLeft })}</span>
-                  </td>
-                  <td className="py-4 pl-4 pr-6">
-                    <div className="flex flex-col items-end gap-1.5">{actions(l)}</div>
                   </td>
                 </tr>
               ))}
@@ -129,7 +112,7 @@ export function YourLoans() {
                 <th scope="row" className={cn('py-3 pl-6 pr-4 text-left text-[13px] font-semibold', HEADING)}>{t('tx.center.loans_total')}</th>
                 <td className={cn('px-4 py-3 text-right text-[14px] font-bold tabular-nums', HEADING)}>{usd(total)}</td>
                 <td className={cn('px-4 py-3 text-right text-[14px] font-bold tabular-nums', HEADING)}>{usd(monthly)}</td>
-                <td colSpan={3} />
+                <td colSpan={2} />
               </tr>
             </tfoot>
           </table>
@@ -146,7 +129,6 @@ export function YourLoans() {
                   <Fact label={t('tx.center.col_next')} value={txDate(l.next)} sub={t('tx.center.loan_from_pay')} />
                   <Fact label={t('tx.center.col_payoff')} value={monthYear(l.payoff)} sub={t('tx.center.loan_left', { count: l.paymentsLeft })} />
                 </dl>
-                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1">{actions(l)}</div>
               </li>
             ))}
             <li className="flex flex-wrap items-baseline justify-between gap-x-4 px-5 py-3 sm:px-6">

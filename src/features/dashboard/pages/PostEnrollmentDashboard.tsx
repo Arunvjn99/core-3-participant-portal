@@ -32,7 +32,6 @@ import {
   ShieldCheck,
   Calculator,
   Lightbulb,
-  Sunrise,
   ExternalLink,
   HandCoins,
   Banknote,
@@ -62,10 +61,11 @@ import { ReadinessRing, ReadinessStatus } from '@/features/retirement/ReadinessR
 import { AdvisorAvatar } from '@/features/advisors/AdvisorAvatar'
 import { AppIcon, IconTile } from '@/design-system/icons'
 import { useDemoPersona } from '@/features/demo/demoStore'
-import { ANNUITY_PORTAL_URL } from '@/lib/constants'
+import { annuityOptionsUrl } from '@/features/plan/annuity'
 import { PersonaNotice } from '@/features/demo/PersonaNotice'
 import { createPortal } from 'react-dom'
 import { useSecondPlan } from '@/features/plan/secondPlan'
+import { openLoanChoice } from '@/features/loan-assistant/loanChoice'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
@@ -388,43 +388,6 @@ function RolloverPrompt() {
   )
 }
 
-/**
- * A way to turn savings into income for life: one slim card under the overview that opens Retirement Edge, the
- * annuity portal, in a new tab. It stands on its own, apart from loans, withdrawals and other transactions, and uses
- * the quiet white button so Launch Simulator stays the page's one solid button.
- */
-function AnnuityPrompt() {
-  const { t } = useTranslation()
-  return (
-    <section
-      aria-labelledby="annuity-title"
-      className="flex flex-col gap-3 rounded-[20px] bg-[radial-gradient(60%_140%_at_100%_100%,#FFF3DC_0%,rgba(255,243,220,0)_60%),radial-gradient(50%_140%_at_0%_0%,#EAF2FF_0%,rgba(234,242,255,0)_60%),linear-gradient(#FFFFFF,#FFFFFF)] px-5 py-3.5 ring-1 ring-slate-200/70 sm:flex-row sm:items-center sm:gap-4 dark:bg-[radial-gradient(60%_140%_at_100%_100%,rgba(245,158,11,0.14)_0%,rgba(245,158,11,0)_60%),radial-gradient(50%_140%_at_0%_0%,rgba(59,130,246,0.16)_0%,rgba(59,130,246,0)_60%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10"
-    >
-      {/* Icon beside the words at every width; the button drops under them on phones */}
-      <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100 sm:h-11 sm:w-11 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/20" aria-hidden>
-          <Sunrise className="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">{t('postDashboard.annuity_eyebrow')}</p>
-          <h2 id="annuity-title" className="mt-0.5 text-[15px] font-bold leading-tight text-text-primary">{t('postDashboard.annuity_title')}</h2>
-          <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-300">{t('postDashboard.annuity_body')}</p>
-        </div>
-      </div>
-      <a
-        href={ANNUITY_PORTAL_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={t('postDashboard.annuity_cta_label')}
-        className={`group shrink-0 self-start max-sm:ml-[52px] sm:self-auto ${PILL_SECONDARY} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
-      >
-        {t('postDashboard.annuity_cta')}
-        <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-      </a>
-    </section>
-  )
-}
-
 export default function PostEnrollmentDashboard() {
   const { t } = useTranslation()
   const { resolvedMode } = useTheme()
@@ -491,6 +454,7 @@ export default function PostEnrollmentDashboard() {
   const incomeExtras = projection.extras
   const income = projection.current.income
   const readiness = income.readinessPct
+  const annuityUrl = annuityOptionsUrl()
   const readinessShown = Math.max(0, Math.min(100, Math.round(readiness)))
   const replacePct = data.salary > 0 ? Math.round((income.total / data.salary) * 100) : 0
   // On track above 70 (green), needs attention 50 to 70 (amber), off track under 50 (red)
@@ -582,7 +546,7 @@ export default function PostEnrollmentDashboard() {
     'U.S. Equity': { labelKey: 'postDashboard.seg_us', color: 'var(--chart-blue)' },
     'International Equity': { labelKey: 'postDashboard.seg_intl', color: 'var(--chart-teal)' },
     'Taxable Bond': { labelKey: 'postDashboard.seg_bonds', color: 'var(--chart-green-dark)' },
-    'Real Estate': { labelKey: 'postDashboard.seg_real_estate', color: 'var(--chart-amber)' },
+    'Sector Equity': { labelKey: 'postDashboard.seg_sector', color: 'var(--chart-amber)' },
   }
   const portfolioSegments = useMemo(() => {
     const groups = byAssetClass(holdings)
@@ -601,13 +565,15 @@ export default function PostEnrollmentDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [holdings, t, locale])
 
-  const quickActions: { Icon: IconType; title: string; sub: string; href: string; tone: keyof typeof CHIP_TONES }[] = [
+  // "Take a Loan" asks how the participant would like to continue: the Loan Assistant, or the loan workflow on their own
+  const quickActions: { Icon: IconType; title: string; sub: string; href: string; tone: keyof typeof CHIP_TONES; onOpen?: () => void }[] = [
     {
       Icon: HandCoins,
       title: t('dashboard.takeLoan'),
       sub: loanAvail.canBorrow ? t('postDashboard.qa_loan_sub', { amount: money(loanAvail.available) }) : t('postDashboard.qa_loan_none'),
       href: '/transactions/loan',
       tone: 'blue',
+      onOpen: openLoanChoice,
     },
     { Icon: Banknote, title: t('dashboard.withdrawMoney'), sub: t('postDashboard.qa_withdraw_sub', { amount: money(withdrawMax) }), href: '/transactions/withdrawal', tone: 'blue' },
     { Icon: ArrowLeftRight, title: t('dashboard.transferFunds'), sub: t('transactions.qa_transfer_sub'), href: '/transactions/transfer', tone: 'blue' },
@@ -767,11 +733,26 @@ export default function PostEnrollmentDashboard() {
                 </span>
               </Link>
 
-              <Link to="/retirement-goal" className={`group mx-auto mt-3 gap-1.5 ${PILL_PRIMARY}`}>
+              <Link to="/retirement-goal" className={`group mt-3 w-full gap-1.5 ${PILL_PRIMARY}`}>
                 <Calculator className="h-4 w-4" aria-hidden />
                 {t('dashboard.launchSimulator')}
                 <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
               </Link>
+
+              {/* The plan's annuity options, a quiet link under the card's button: only when the plan confirms it offers
+                  one and has a destination; otherwise nothing at all, not an empty row */}
+              {annuityUrl && (
+                <a
+                  href={annuityUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t('postDashboard.readiness_annuity_label')}
+                  className={`mx-auto mt-3 gap-1 rounded text-[13px] ${TEXT_LINK} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+                >
+                  {t('postDashboard.readiness_annuity')}
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                </a>
+              )}
             </SpecCard>
           </div>
 
@@ -809,10 +790,6 @@ export default function PostEnrollmentDashboard() {
               both columns end level. On small screens the two columns fold back into one list in reading order. */}
           <div className="mt-3 flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,13fr)_minmax(0,7fr)]">
             <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
-              {/* Income for life, the annuity portal: as wide as the balance card above it, at the top of the left column */}
-              <div className="order-first min-w-0 lg:order-none">
-                <AnnuityPrompt />
-              </div>
               <div className="order-1 grid min-w-0 lg:order-none">
                   {/* Financial wellness library: a glass coin over an open book (the Enrich card keeps the coin on its pedestal) */}
                     <SpecCard tone="library" flat className="group relative isolate flex min-h-[168px] overflow-hidden">
@@ -848,6 +825,15 @@ export default function PostEnrollmentDashboard() {
                           <Link
                             key={tile.title}
                             to={tile.href}
+                            onClick={
+                              tile.onOpen
+                                ? (e) => {
+                                    e.preventDefault()
+                                    tile.onOpen!()
+                                  }
+                                : undefined
+                            }
+                            aria-haspopup={tile.onOpen ? 'dialog' : undefined}
                             className={`group flex flex-col justify-center border-slate-200/80 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:justify-start sm:px-2.5 md:px-3 xl:justify-center xl:px-3.5 dark:border-white/10 dark:hover:bg-white/5 ${i > 0 ? 'border-t sm:border-l sm:border-t-0' : ''}`}
                           >
                             <span className="flex items-center gap-2">

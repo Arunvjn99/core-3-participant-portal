@@ -385,10 +385,11 @@ export function PreEnrollmentDashboard() {
 
       <div className="bg-surface-page font-sans text-text-primary">
         <div className="w-full flex flex-col gap-10 pb-12 pt-2 lg:gap-8 lg:pb-12 lg:pt-3 xl:gap-6 xl:pb-0 xl:pt-3">
-          {/* Banner, after the user's mockup: a calendar with the day ticked off on soft blue hills at sunrise fills the
-              card. The left side stays white with a faint sky wash in the corner (the user's reference), carrying the
-              greeting, headline, Enroll in One Click, Customize My Plan and Learn More, and fades into the scene on the
-              right. Below lg the greeting and headline come first, then the calendar, then the buttons. */}
+          {/* Banner, after the user's mockup: a glass tile with a beach umbrella and lounger, two stacks of coins and a
+              road winding through soft blue hills to the sunrise fills the card. The left side stays white with a faint
+              sky wash in the corner (the user's reference), carrying the greeting, headline, Enroll in One Click,
+              Customize My Plan and Learn More, and fades into the scene on the right. Below lg the greeting and headline
+              come first, then the scene, then the buttons. */}
           <motion.section
             ref={heroRef}
             initial={reduce ? false : { opacity: 0, y: 10 }}
@@ -398,22 +399,23 @@ export function PreEnrollmentDashboard() {
             className="relative isolate flex flex-col overflow-hidden rounded-[24px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),linear-gradient(#FFFFFF,#FFFFFF)] ring-1 ring-slate-200/70 lg:aspect-[1937/577] lg:flex-row lg:items-center dark:bg-[linear-gradient(180deg,#111A36_0%,#0F172F_100%)] dark:ring-[#8FA8F0]/20 lg:dark:bg-[#0F172F]"
           >
             {/* The scene, cut from the mockup with its text painted out. White with the sky wash covers its left side under
-                the copy and fades out before the calendar. Dark mode has the user's night version, already dark under
-                the copy, so it needs no wash. */}
+                the copy and fades out before the tile. Until there's a night version of this scene, dark mode dims it and
+                lays navy under the copy. */}
             <img
-              src="/media/banner-calendar.webp"
+              src="/media/banner-beach.webp"
               alt=""
               aria-hidden
               draggable={false}
               className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full select-none object-cover object-right lg:block dark:lg:hidden"
             />
             <img
-              src="/media/banner-calendar-dark.webp"
+              src="/media/banner-beach.webp"
               alt=""
               aria-hidden
               draggable={false}
-              className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full select-none object-cover object-right dark:lg:block"
+              className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full select-none object-cover object-right [filter:brightness(0.62)_saturate(1.7)_contrast(1.15)] dark:lg:block"
             />
+            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden bg-[linear-gradient(90deg,#0F172F_0%,#0F172F_40%,rgba(15,23,47,0.72)_53%,rgba(15,23,47,0.25)_61%,rgba(15,23,47,0)_67%)] dark:lg:block" />
             <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden bg-[radial-gradient(58%_125%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_62%),linear-gradient(90deg,#FFFFFF_0%,#FFFFFF_36%,rgba(255,255,255,0.75)_47%,rgba(255,255,255,0)_62%)] lg:block dark:lg:hidden" />
 
             <div className="relative min-w-0 px-5 py-6 sm:px-10 sm:py-10 lg:max-w-[620px]">
@@ -430,16 +432,16 @@ export function PreEnrollmentDashboard() {
               <PersonaNotice persona={persona} className="mt-4 max-w-[560px]" />
               </div>
 
-              {/* Below lg: the calendar and sunrise side of the scene between the headline and the buttons, edge to edge,
+              {/* Below lg: the tile, coins and sunrise side of the scene between the headline and the buttons, edge to edge,
                   fading in and out of the card's white */}
               <div className="pointer-events-none -mx-5 mt-4 sm:-mx-10 lg:hidden" aria-hidden>
-                {['/media/banner-calendar.webp', '/media/banner-calendar-dark.webp'].map((src, i) => (
+                {['light', 'dark'].map((theme, i) => (
                   <img
-                    key={src}
-                    src={src}
+                    key={theme}
+                    src="/media/banner-beach.webp"
                     alt=""
                     draggable={false}
-                    className={`aspect-[937/577] w-full select-none object-cover object-right [mask-image:linear-gradient(to_bottom,transparent_0%,#000_30%,#000_80%,transparent_100%)] sm:aspect-[11/5] ${i === 0 ? 'block dark:hidden' : 'hidden dark:block'}`}
+                    className={`aspect-[937/577] w-full select-none object-cover object-right [mask-image:linear-gradient(to_bottom,transparent_0%,#000_30%,#000_80%,transparent_100%)] sm:aspect-[11/5] ${i === 0 ? 'block dark:hidden' : 'hidden [filter:brightness(0.62)_saturate(1.7)_contrast(1.15)] dark:block'}`}
                   />
                 ))}
               </div>

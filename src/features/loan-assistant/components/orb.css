@@ -1,0 +1,326 @@
+/*
+ * The assistants' blob characters (the Loan Assistant's cloud, the Withdrawal Assistant's jelly bean): a soft glow and two
+ * big eyes. Motion follows what the assistant is doing (data-mood); the text status beside it always says the same
+ * thing, so the motion is never the only cue.
+ */
+
+.la-orb {
+  isolation: isolate;
+  --blob-glow: 120 170 250;
+  --blob-accent: #3b82f6;
+}
+.la-orb[data-agent='withdrawal'] {
+  --blob-glow: 120 190 230;
+  --blob-accent: #2bb5a3;
+}
+/* The bean tilts from side to side while it waits, a little quicker when it needs an answer */
+.la-orb[data-agent='withdrawal'] .la-orb-body {
+  transform-origin: 50px 60px;
+}
+.la-orb[data-agent='withdrawal'][data-mood='ready'] .la-orb-body {
+  animation: la-orb-wobble 3.2s ease-in-out infinite;
+}
+.la-orb[data-agent='withdrawal'][data-mood='input'] .la-orb-body {
+  animation: la-orb-wobble 2.2s ease-in-out infinite;
+}
+.la-orb[data-agent='withdrawal'][data-mood='stopped'] .la-orb-body {
+  transform: rotate(-8deg);
+}
+
+.la-orb-halo {
+  position: absolute;
+  inset: -20%;
+  z-index: -1;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(var(--blob-glow) / 0.5) 0%, rgb(var(--blob-glow) / 0.2) 42%, transparent 68%);
+  opacity: 0.55;
+  transition: opacity 400ms ease;
+}
+.la-orb[data-size='sm'] .la-orb-halo {
+  inset: -12%;
+}
+
+.la-orb-body,
+.la-orb-eyes,
+.la-orb-pupils,
+.la-orb-sat,
+.la-orb-ring {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+}
+.la-orb-eyes {
+  transform-origin: 50px 48px;
+}
+.la-orb-ring {
+  stroke: var(--blob-accent);
+}
+.la-orb-sat circle {
+  fill: var(--blob-accent);
+}
+
+.la-orb-sat,
+.la-orb-ring {
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+/* Ready: a soft squish, and a blink now and then */
+.la-orb[data-mood='ready'] .la-orb-body {
+  animation: la-orb-squish 3s ease-in-out infinite;
+}
+.la-orb[data-mood='ready'] .la-orb-halo {
+  animation: la-orb-halo 3s ease-in-out infinite;
+}
+.la-orb[data-mood='ready'] .la-orb-eyes,
+.la-orb[data-mood='input'] .la-orb-eyes {
+  animation: la-orb-blink 5s ease-in-out infinite;
+}
+
+/* Checking: a slow orbit, eyes following it */
+.la-orb[data-mood='checking'] .la-orb-sat,
+.la-orb[data-mood='working'] .la-orb-sat {
+  opacity: 1;
+  animation: la-orb-orbit 3.2s linear infinite;
+}
+.la-orb[data-mood='working'] .la-orb-sat {
+  animation-duration: 1.8s;
+}
+.la-orb[data-mood='checking'] .la-orb-pupils,
+.la-orb[data-mood='working'] .la-orb-pupils {
+  animation: la-orb-look 3.2s ease-in-out infinite;
+}
+.la-orb[data-mood='checking'] .la-orb-halo,
+.la-orb[data-mood='working'] .la-orb-halo {
+  opacity: 0.65;
+}
+
+/* Needs input: a gentle highlight ring and a small bob */
+.la-orb[data-mood='input'] .la-orb-ring {
+  animation: la-orb-ring 2.4s ease-in-out infinite;
+}
+.la-orb[data-mood='input'] .la-orb-body {
+  animation: la-orb-bob 2.4s ease-in-out infinite;
+}
+.la-orb[data-mood='input'] .la-orb-halo {
+  opacity: 0.7;
+}
+
+/* Ready to review: settled, a steady glow */
+.la-orb[data-mood='review'] .la-orb-halo {
+  opacity: 0.95;
+}
+
+/* Submitted: calm and steady, no celebration */
+.la-orb[data-mood='submitted'] .la-orb-halo {
+  opacity: 0.6;
+}
+
+/* Stopped: dimmed, still, eyes lowered */
+.la-orb[data-mood='stopped'] .la-orb-halo {
+  opacity: 0.25;
+}
+.la-orb[data-mood='stopped'] .la-orb-body {
+  filter: saturate(0.55);
+}
+.la-orb[data-mood='stopped'] .la-orb-pupils {
+  transform: translateY(2.5px);
+}
+
+/* Coming into the header once the conversation starts: from big and lower down, to its place */
+.la-orb-arrive {
+  animation: la-orb-arrive 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes la-orb-squish {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.05, 0.96);
+  }
+}
+@keyframes la-orb-wobble {
+  0%,
+  100% {
+    transform: rotate(-6deg) scale(1, 1);
+  }
+  25% {
+    transform: rotate(0deg) scale(1.03, 0.97);
+  }
+  50% {
+    transform: rotate(6deg) scale(1, 1);
+  }
+  75% {
+    transform: rotate(0deg) scale(1.03, 0.97);
+  }
+}
+@keyframes la-orb-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes la-orb-halo {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+@keyframes la-orb-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes la-orb-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes la-orb-look {
+  0%,
+  100% {
+    transform: translate(2.5px, -2px);
+  }
+  50% {
+    transform: translate(-2.5px, 1.5px);
+  }
+}
+@keyframes la-orb-ring {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.03);
+  }
+}
+@keyframes la-orb-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(2.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* "Checking your plan…": the words shimmer while the assistant works */
+.la-shimmer {
+  background-image: linear-gradient(90deg, currentColor 0%, currentColor 38%, rgb(139 124 255) 50%, currentColor 62%, currentColor 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: la-shimmer 2.2s linear infinite;
+}
+@keyframes la-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .la-orb *,
+  .la-orb-arrive {
+    animation: none !important;
+    transition: none !important;
+  }
+  /* Still: the orbiting dot rests at the top right, the ring stays on */
+  .la-orb[data-mood='checking'] .la-orb-sat,
+  .la-orb[data-mood='working'] .la-orb-sat {
+    transform: rotate(45deg);
+  }
+  .la-orb[data-mood='input'] .la-orb-ring {
+    opacity: 0.6;
+  }
+  .la-shimmer {
+    animation: none;
+    -webkit-text-fill-color: currentColor;
+    background-image: none;
+  }
+}
+
+/*
+ * The composer, highlighted like a copilot's prompt box: a thin blue gradient edge at rest (3:1 against the page), and a soft glow
+ * with the gradient slowly moving round while the participant is in it.
+ */
+.la-composer {
+  position: relative;
+  border: 1.5px solid transparent;
+  background-image: linear-gradient(var(--card-bg, #ffffff), var(--card-bg, #ffffff)),
+    linear-gradient(100deg, #3b82f6 0%, #0284c7 50%, #2563eb 100%);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  background-size: 100% 100%, 200% 100%;
+  transition: box-shadow 250ms ease;
+}
+
+[data-theme='dark'] .la-composer {
+  --card-bg: #111118;
+  background-image: linear-gradient(var(--card-bg), var(--card-bg)), linear-gradient(100deg, #3b82f6 0%, #0ea5e9 50%, #3b82f6 100%);
+}
+
+.la-composer:focus-within {
+  background-image: linear-gradient(var(--card-bg, #ffffff), var(--card-bg, #ffffff)),
+    linear-gradient(100deg, #2563eb 0%, #3b82f6 30%, #38bdf8 50%, #3b82f6 70%, #2563eb 100%);
+  box-shadow: 0 0 0 4px rgb(59 130 246 / 0.08), 0 6px 28px -12px rgb(59 130 246 / 0.28);
+  animation: la-composer-sweep 6s linear infinite;
+}
+
+[data-theme='dark'] .la-composer:focus-within {
+  background-image: linear-gradient(var(--card-bg), var(--card-bg)),
+    linear-gradient(100deg, #3b82f6 0%, #60a5fa 30%, #38bdf8 50%, #60a5fa 70%, #3b82f6 100%);
+  box-shadow: 0 0 0 4px rgb(96 165 250 / 0.12), 0 6px 28px -12px rgb(96 165 250 / 0.28);
+}
+
+@keyframes la-composer-sweep {
+  from {
+    background-position: 0 0, 0% 0;
+  }
+  to {
+    background-position: 0 0, 200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .la-composer:focus-within {
+    animation: none;
+  }
+}
+
+/* The Withdrawal Assistant's prompt box: the same glowing edge, in cyan, sky and blue */
+.la-composer[data-agent='withdrawal'] {
+  background-image: linear-gradient(var(--card-bg, #ffffff), var(--card-bg, #ffffff)),
+    linear-gradient(100deg, #0891b2 0%, #0284c7 50%, #3b82f6 100%);
+}
+[data-theme='dark'] .la-composer[data-agent='withdrawal'] {
+  background-image: linear-gradient(var(--card-bg), var(--card-bg)), linear-gradient(100deg, #0891b2 0%, #0ea5e9 50%, #3b82f6 100%);
+}
+.la-composer[data-agent='withdrawal']:focus-within {
+  background-image: linear-gradient(var(--card-bg, #ffffff), var(--card-bg, #ffffff)),
+    linear-gradient(100deg, #0891b2 0%, #0284c7 30%, #2563eb 50%, #0284c7 70%, #0891b2 100%);
+  box-shadow: 0 0 0 4px rgb(14 165 233 / 0.08), 0 6px 28px -12px rgb(14 165 233 / 0.28);
+}
+[data-theme='dark'] .la-composer[data-agent='withdrawal']:focus-within {
+  background-image: linear-gradient(var(--card-bg), var(--card-bg)),
+    linear-gradient(100deg, #22d3ee 0%, #38bdf8 30%, #60a5fa 50%, #38bdf8 70%, #22d3ee 100%);
+  box-shadow: 0 0 0 4px rgb(56 189 248 / 0.12), 0 6px 28px -12px rgb(56 189 248 / 0.28);
+}

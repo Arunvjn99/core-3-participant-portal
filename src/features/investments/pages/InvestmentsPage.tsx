@@ -1,30 +1,44 @@
-import { useMemo, type KeyboardEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
-import { getAppDateLocale } from '@/lib/dateLocale'
 import { PlanFundsTable } from '@/features/plan/PlanFundsTable'
 import { AssetClassPerformance } from '@/features/portfolio/AssetClassPerformance'
 import { PortfolioInvestmentsTable } from '@/features/portfolio/PortfolioInvestmentsTable'
 import { SdbPanel } from '@/features/portfolio/SdbPanel'
 import PortfolioHero from '../components/PortfolioHero'
 import PortfolioSnapshot from '../components/PortfolioSnapshot'
-import PortfolioPerformance from '../components/PortfolioPerformance'
-import RetirementPlanning from '../components/RetirementPlanning'
 import RecommendedActions from '../components/RecommendedActions'
-import { Landmark } from 'lucide-react'
-import { toggleChip } from '@/features/transactions/tx/txStyles'
-import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
-import { SECTION_SUB } from '../invStyles'
+import { CenterCard } from '@/features/transactions/tx/center/centerParts'
+import { InvHeader } from '../invUi'
 
 const TABS = ['portfolio', 'plan', 'sdb'] as const
 type Tab = (typeof TABS)[number]
 
 export default function InvestmentsPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const requested = params.get('tab')
   const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : 'portfolio'
+
+  // On a phone the three tabs are wider than the screen: keep the chosen one in view
+  const tabsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = tabsRef.current
+    const el = list?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!list || !el) return
+    const fit = () => {
+      const a = list.getBoundingClientRect()
+      const b = el.getBoundingClientRect()
+      if (b.left < a.left) list.scrollLeft -= a.left - b.left
+      else if (b.right > a.right) list.scrollLeft += b.right - a.right
+    }
+    // Measure again when the web font lands and the labels widen
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    ro.observe(list)
+    return () => ro.disconnect()
+  }, [tab])
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
@@ -35,11 +49,6 @@ export default function InvestmentsPage() {
     document.getElementById(`inv-tab-${next}`)?.focus()
   }
 
-  const updatedLabel = useMemo(() => {
-    const date = new Date()
-    const formatted = date.toLocaleDateString(getAppDateLocale(), { month: 'short', day: 'numeric', year: 'numeric' })
-    return t('investments.page_updated', { date: formatted })
-  }, [t, i18n.language])
 
   return (
     <div className="min-h-screen">
@@ -47,10 +56,15 @@ export default function InvestmentsPage() {
         <div className="mb-4">
           {/* Title, the balance right under it (its details in a tooltip), then how the money is spread with the mix as
               a pie. It sits above the tabs, so it stays in view on every tab */}
-          <PortfolioHero updated={updatedLabel} snapshot={<PortfolioSnapshot />} />
+          <PortfolioHero snapshot={<PortfolioSnapshot />} />
 
-          {/* Tabs as the page's soft chips: Tab reaches the open one, arrows move between them */}
-          <div role="tablist" aria-label={t('investments.page_heading')} onKeyDown={onTabKey} className="mt-4 flex flex-wrap gap-2">
+          {/* What to do next, right under the balance and above the tabs, so it's in view whichever tab is open */}
+          <div className="mt-5">
+            <RecommendedActions />
+          </div>
+
+          {/* Underlined tabs on a hairline, as CORE 2.0 has them: Tab reaches the open one, arrows move between them */}
+          <div ref={tabsRef} role="tablist" aria-label={t('investments.page_heading')} onKeyDown={onTabKey} className="mt-5 flex gap-6 overflow-x-auto border-b border-slate-200 sm:gap-8 dark:border-white/10">
             {TABS.map((id) => (
               <button
                 key={id}
@@ -61,7 +75,12 @@ export default function InvestmentsPage() {
                 aria-controls="inv-panel"
                 tabIndex={tab === id ? 0 : -1}
                 onClick={() => setParams(id === 'portfolio' ? {} : { tab: id }, { replace: true })}
-                className={cn(toggleChip(tab === id), 'min-h-10 px-4 text-[14px]')}
+                className={cn(
+                  'relative -mb-px shrink-0 whitespace-nowrap border-b-2 pb-3 pt-1 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-transparent',
+                  tab === id
+                    ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
+                    : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:text-slate-300 dark:hover:border-white/25 dark:hover:text-white',
+                )}
               >
                 {t(`portfolio.tab_${id}`)}
               </button>
@@ -73,28 +92,18 @@ export default function InvestmentsPage() {
           {/* Wide screens pair cards that belong together; phones keep one column in the same order */}
           {tab === 'portfolio' && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              {/* How the portfolio has done comes first; each asset class's returns sit lower down */}
-              <div className="min-w-0 lg:col-span-7">
-                <PortfolioPerformance />
-              </div>
-              <div className="min-w-0 lg:col-span-5">
-                <RecommendedActions />
+              {/* CORE 2.0's portfolio: how each asset class has done, with its summary, then the funds held */}
+              <div className="min-w-0 lg:col-span-12">
+                <AssetClassPerformance />
               </div>
               <div className="min-w-0 lg:col-span-12">
                 <PortfolioInvestmentsTable />
-              </div>
-              <div className="min-w-0 lg:col-span-5">
-                <AssetClassPerformance />
-              </div>
-              <div className="min-w-0 lg:col-span-7">
-                <RetirementPlanning />
               </div>
             </div>
           )}
           {tab === 'plan' && (
             <CenterCard>
-              <CenterCardHeader Icon={Landmark} title={t('plan.inv.plan_investments')} />
-              <p className={SECTION_SUB}>{t('portfolio.plan_tab_sub')}</p>
+              <InvHeader title={t('plan.inv.plan_investments')} sub={t('portfolio.plan_tab_sub')} />
               <PlanFundsTable showHeading={false} />
             </CenterCard>
           )}

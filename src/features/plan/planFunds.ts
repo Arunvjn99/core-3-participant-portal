@@ -27,8 +27,8 @@ export interface PlanFund {
   name: string
   /** Display category, e.g. "Large Cap Blend" */
   category: string
-  /** Asset class bucket used by filters and performance charts */
-  assetClass: 'U.S. Equity' | 'International Equity' | 'Taxable Bond' | 'Real Estate'
+  /** Asset class used by filters and performance charts: the fund's Morningstar category group, as CORE lists them */
+  assetClass: 'U.S. Equity' | 'International Equity' | 'Taxable Bond' | 'Sector Equity'
   cusip: string
   expenseRatioPct: number
   shareholderFeePct: number
@@ -53,7 +53,8 @@ const META: Record<string, { category: string; assetClass: PlanFund['assetClass'
   PONAX: { category: 'Multisector Bond', assetClass: 'Taxable Bond', cusip: '722005667', shareholderFeePct: 0, benchmark: 'Bloomberg U.S. Aggregate Bond' },
   VWIGX: { category: 'Foreign Large Growth', assetClass: 'International Equity', cusip: '921910204', shareholderFeePct: 0, benchmark: 'MSCI ACWI ex-USA' },
   VEMAX: { category: 'Emerging Markets', assetClass: 'International Equity', cusip: '922042858', shareholderFeePct: 0, benchmark: 'MSCI Emerging Markets' },
-  VGSLX: { category: 'Real Estate', assetClass: 'Real Estate', cusip: '922908553', shareholderFeePct: 0, benchmark: 'MSCI US IMI Real Estate 25/50' },
+  // A real estate fund: Morningstar's Real Estate category sits in its Sector Equity group
+  VGSLX: { category: 'Real Estate', assetClass: 'Sector Equity', cusip: '922908553', shareholderFeePct: 0, benchmark: 'MSCI US IMI Real Estate 25/50' },
 }
 
 export const PLAN_FUNDS: PlanFund[] = fundCatalog.flatMap((f) => {

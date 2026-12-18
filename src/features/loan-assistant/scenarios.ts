@@ -13,7 +13,7 @@ export interface Scenario {
   id: ScenarioId
   /** The plan's loan rate after a prime rate update that lands between the review and the confirmation */
   rateUpdatePct?: number
-  /** The plan asks for a separate e-signature on the loan agreement */
+  /** The plan asks for an e-signature on the promissory note */
   signatureRequired: boolean
   /** The plan needs spousal consent from married participants, which means reading marital status from HR */
   spousalConsentRule: boolean
@@ -28,7 +28,7 @@ export interface Scenario {
 }
 
 const BASE: Omit<Scenario, 'id'> = {
-  signatureRequired: false,
+  signatureRequired: true,
   spousalConsentRule: false,
   hrMaritalStatus: 'married',
   dropFirstResponse: false,
@@ -37,8 +37,8 @@ const BASE: Omit<Scenario, 'id'> = {
 
 const OVERRIDES: Record<ScenarioId, Partial<Scenario>> = {
   eligible: {},
-  quote_change: { rateUpdatePct: 8.75 },
-  signature: { signatureRequired: true, spousalConsentRule: true },
+  quote_change: { rateUpdatePct: 8.25 },
+  signature: { spousalConsentRule: true },
   timeout: { dropFirstResponse: true },
   conflict: { payrollFrequency: 'biweekly' },
   approved: { decision: 'approved' },

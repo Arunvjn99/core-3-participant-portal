@@ -1,18 +1,15 @@
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { LoansBanner } from '@/features/transactions/tx/center/PlanStrip'
-import { TakeMoneyOut } from '@/features/transactions/tx/center/TakeMoneyOut'
-import { LoanRules, OtherRequests, YourLoans } from '@/features/transactions/tx/center/LoanServicing'
+import { MoneyOutCards, OpenActivity } from '@/features/transactions/tx/center/MoneyOut'
 import { openAssistant } from '@/features/loan-assistant/openAssistant'
 
 /**
- * Loans and Withdrawals, a page of its own beside the Transaction Center (it has its own place in the nav bar):
- * everything about borrowing from the plan or taking money out, laid out the way a US recordkeeper's participant
- * site does it rather than as app tiles. The balances first, then taking a loan or making a withdrawal with how much
- * is available (the same figures the flows start from), then the loans already open as a table with Pay Off and
- * Change Payment on each, the plan's loan rules, and the other requests as plain links (each opens a service request
- * with the topic filled in). The Loan and Withdrawal cards open Ask CORE AI with that task loaded; so does
- * `?assist=loan|withdrawal` (plus `&demo=<scenario>` for a demo scenario), which is then cleared from the address.
+ * Loans and Withdrawals, a page of its own beside the Transaction Center: the banner, then two equal cards (Loan and
+ * Withdrawal) that say whether each is open to the participant under their plan and start it, then any loans still
+ * being repaid and requests still in progress, and a card that points to Transactions for past activity. Rates, terms, types, estimates and disclosures are inside each flow;
+ * past activity is in Transactions. `?assist=loan|withdrawal` (plus `&demo=<scenario>`) opens Ask CORE AI with that
+ * task loaded, and is then cleared from the address.
  */
 export default function LoansWithdrawalsPage() {
   const [params, setParams] = useSearchParams()
@@ -31,14 +28,9 @@ export default function LoansWithdrawalsPage() {
         <div className="grid grid-cols-1 gap-5">
           <LoansBanner />
 
-          <TakeMoneyOut />
+          <MoneyOutCards />
 
-          <YourLoans />
-
-          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-            <LoanRules />
-            <OtherRequests />
-          </div>
+          <OpenActivity />
         </div>
       </div>
     </div>

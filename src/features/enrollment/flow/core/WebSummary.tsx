@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Info, PiggyBank } from 'lucide-react'
+import { Info } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import { IconTile } from '@/design-system/icons'
 import type { MatchBreakdown } from '../../agent/planConfig'
 import { ProjectionChart } from './ui'
 
@@ -85,15 +84,18 @@ export interface WebSummaryProps {
   yMax: number
 }
 
-const CARD = 'rounded-[20px] bg-surface-card p-5 ring-1 ring-slate-200/70 sm:p-6 dark:ring-white/10'
-const CARD_TITLE = 'text-[16px] font-bold text-text-primary'
-/** The app paints every table dark navy in dark mode; inside these cards the tables sit on the card instead */
-const TABLE_ON_CARD = '[[data-theme=dark]_&_:is(table,thead,tr,tr:hover)]:!bg-transparent'
+const CARD = 'rounded-[18px] bg-surface-card p-4 ring-1 ring-slate-200/70 sm:p-5 dark:ring-white/10'
+const CARD_TITLE = 'text-[15px] font-bold text-text-primary'
+const KPI_LABEL = 'text-[12px] font-medium text-text-secondary'
+const KPI_VALUE = 'whitespace-nowrap text-[22px] font-bold leading-none tracking-tight tabular-nums text-text-primary sm:text-[26px]'
+const KPI_SUB = 'mt-2 text-[12px] leading-snug text-text-secondary'
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900'
 
 /**
- * The full summary as an interactive page: the same plan as the printable form, broken down so it can be explored.
- * Every amount follows one switch (per paycheck, month or year); bars, years and funds open up on hover, focus or tap.
+ * The full summary as an interactive page that fits on one screen: four key figures, how the balance grows beside where
+ * the money is invested, and the plan's details in one grid. It is the same plan as the printable form. Every amount
+ * follows one switch (per paycheck, month or year); the chart, the funds and the contribution bar open up on hover,
+ * focus or tap.
  */
 export function WebSummary(p: WebSummaryProps) {
   const { t } = useTranslation()
@@ -101,6 +103,7 @@ export function WebSummary(p: WebSummaryProps) {
   /** With monthly paychecks, per paycheck and per month are the same figure, so only one is offered */
   const periodsShown: Period[] = p.periods === 12 ? ['month', 'year'] : ['paycheck', 'month', 'year']
   const [activeFlow, setActiveFlow] = useState<string | null>(null)
+  const [activeFund, setActiveFund] = useState<string | null>(null)
 
   const per = period === 'paycheck' ? p.periods : period === 'month' ? 12 : 1
   const ofYear = (v: number) => v / per
@@ -142,7 +145,6 @@ export function WebSummary(p: WebSummaryProps) {
   const groupsTotal = p.fundGroups.reduce((sum, g) => sum + g.yearly, 0)
   const fundShare = (ticker: string) =>
     groupsTotal > 0 ? Math.round((p.fundGroups.reduce((sum, g) => sum + (g.yearly * (g.funds.find((f) => f.ticker === ticker)?.pct ?? 0)) / 100, 0) / groupsTotal) * 100) : 0
-  const shareMax = Math.max(1, ...funds.map((f) => fundShare(f.ticker)))
   const fullyMatched = match >= fullMatch
   /** Everything going in: each source of your pay, then the employer's match, each with its share of pay */
   const parts: { key: string; label: string; amount: number; value: string; note: string; bar: string; tone?: string }[] = [
@@ -158,17 +160,28 @@ export function WebSummary(p: WebSummaryProps) {
     },
   ]
 
+  const lastStep = steps[steps.length - 1]
+  const shares = funds.map((f) => ({ ...f, share: fundShare(f.ticker) }))
+  const picked = shares.find((f) => f.ticker === activeFund)
+  /** What each source puts in, or, with a fund picked, how much of each source's savings goes to that fund */
+  const bySource = p.fundGroups
+    .map((g) => `${g.label} ${picked ? `${g.funds.find((f) => f.ticker === picked.ticker)?.pct ?? 0}%` : money(ofYear(g.yearly))}`)
+    .join(' · ')
+  const hover = (key: string) => ({
+    onMouseEnter: () => setActiveFlow(key),
+    onMouseLeave: () => setActiveFlow(null),
+  })
+
   return (
-    <div className="mx-auto w-full max-w-[1040px] space-y-4">
+    <div className="mx-auto w-full max-w-[1100px] space-y-3">
       {/* Title and plan, with one switch for every amount on the page */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-[22px] font-bold leading-tight tracking-tight text-text-primary">{t('enrollment.core.web.title')}</h2>
-          <p className="mt-0.5 text-[14px] font-semibold text-text-primary">
-            {p.planName}
-            <span className="font-normal text-text-secondary">{` · ${p.planType}`}</span>
+          <h2 className="text-[20px] font-bold leading-tight tracking-tight text-text-primary">{t('enrollment.core.web.title')}</h2>
+          <p className="mt-0.5 text-[13px] text-text-secondary">
+            <span className="font-semibold text-text-primary">{p.planName}</span>
+            {` · ${p.planType}`}
           </p>
-          <p className="mt-1 text-[13px] text-text-secondary">{t('enrollment.core.web.intro')}</p>
         </div>
         <div role="group" aria-label={t('enrollment.core.web.period_label')} className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-white/[0.08]">
           {periodsShown.map((k) => (
@@ -177,7 +190,7 @@ export function WebSummary(p: WebSummaryProps) {
               type="button"
               aria-pressed={period === k}
               onClick={() => setPeriod(k)}
-              className={cn('h-9 rounded-full px-3.5 text-[13px] font-semibold transition-colors', FOCUS, period === k ? 'bg-white text-[#2563EB] shadow-sm dark:bg-slate-900 dark:text-blue-300' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white')}
+              className={cn('h-8 rounded-full px-3.5 text-[13px] font-semibold transition-colors', FOCUS, period === k ? 'bg-white text-[#2563EB] shadow-sm dark:bg-slate-900 dark:text-blue-300' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white')}
             >
               {t(`enrollment.core.web.tab_${k}`)}
             </button>
@@ -185,67 +198,97 @@ export function WebSummary(p: WebSummaryProps) {
         </div>
       </div>
 
-      {/* At a glance: what goes in, split between you and your employer, beside where it leads by retirement */}
-      <section
-        aria-labelledby="web-glance"
-        className={cn(CARD, 'grid gap-6 bg-[linear-gradient(135deg,#EFF5FF_0%,rgba(239,245,255,0)_55%)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-0 dark:bg-[linear-gradient(135deg,rgba(37,99,235,0.16)_0%,rgba(37,99,235,0)_55%)]')}
-      >
-        <div className="flex min-w-0 flex-col lg:pr-8">
-          <h3 id="web-glance" className="text-[13px] font-medium text-text-secondary">{t('enrollment.core.web.kpi_total')}</h3>
-          <p className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-[34px] font-bold leading-none tracking-tight tabular-nums text-text-primary">{money(ofYear(yearlyIn))}</span>
-            <span className="text-[13px] text-text-secondary">{periodInText}</span>
-          </p>
-          <p className="mt-2 text-[13px] text-text-secondary">{t('enrollment.core.web.glance_split', { you: money(ofYear(yearlyYou)), employer: money(ofYear(match)) })}</p>
-          {/* One bar for everything going in: your sources in blues, the match in green. Hover a part or a row to pick it out */}
-          <div className="mt-4 flex h-3 w-full gap-[2px] overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" aria-hidden>
-            {parts.map((s) => (
-              <span
-                key={s.key}
-                onMouseEnter={() => setActiveFlow(s.key)}
-                onMouseLeave={() => setActiveFlow(null)}
-                className={cn('h-full transition-opacity', s.bar, activeFlow && activeFlow !== s.key && 'opacity-30')}
-                style={{ width: `${(s.amount / (yearlyIn || 1)) * 100}%`, minWidth: s.amount > 0 ? 6 : 0 }}
-              />
-            ))}
-          </div>
-          <ul className="-mx-2 mt-3 grid grid-cols-2 gap-1">
-            {parts.map((s) => (
-              <li key={s.key} className="min-w-0">
-                <button
-                  type="button"
-                  onMouseEnter={() => setActiveFlow(s.key)}
-                  onMouseLeave={() => setActiveFlow(null)}
-                  onFocus={() => setActiveFlow(s.key)}
-                  onBlur={() => setActiveFlow(null)}
-                  className={cn('flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors', FOCUS, activeFlow === s.key && 'bg-white/80 dark:bg-white/[0.06]')}
-                >
-                  <span className={cn('mt-[5px] h-2 w-2 shrink-0 rounded-full', s.bar)} aria-hidden />
-                  <span className="min-w-0">
-                    <span className="block text-[12px] font-medium text-text-secondary">{s.label}</span>
-                    <span className={cn('block text-[17px] font-bold leading-6 tabular-nums text-text-primary', s.tone)}>{s.value}</span>
-                    <span className="block text-[12px] text-text-secondary">{s.note}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+      {/* Four key figures: what goes in, the match, the savings rate and where it leads */}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className={cn(CARD, 'bg-[linear-gradient(135deg,#EFF5FF_0%,rgba(239,245,255,0)_70%)] dark:bg-[linear-gradient(135deg,rgba(37,99,235,0.16)_0%,rgba(37,99,235,0)_70%)]')}>
+          <dt className={KPI_LABEL}>{t('enrollment.core.web.kpi_total')}</dt>
+          <dd className="mt-2">
+            <span className={KPI_VALUE}>{money(ofYear(yearlyIn))}</span>
+            <span className="ml-1.5 inline-block text-[12px] text-text-secondary">{periodInText}</span>
+            {/* One bar for everything going in: your sources in blues, the match in green. The details below name each part */}
+            <span className="mt-3 flex h-2 w-full gap-[2px] overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" aria-hidden>
+              {parts.map((s) => (
+                <span
+                  key={s.key}
+                  {...hover(s.key)}
+                  className={cn('h-full transition-opacity', s.bar, activeFlow && activeFlow !== s.key && 'opacity-30')}
+                  style={{ width: `${(s.amount / (yearlyIn || 1)) * 100}%`, minWidth: s.amount > 0 ? 6 : 0 }}
+                />
+              ))}
+            </span>
+            <span className={cn(KPI_SUB, 'block')}>{t('enrollment.core.web.glance_split', { you: money(ofYear(yearlyYou)), employer: money(ofYear(match)) })}</span>
+          </dd>
         </div>
 
-        {/* Where it leads: the balance at retirement, with every year to explore */}
-        <div className="min-w-0 border-t border-slate-200/80 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0 dark:border-white/10">
-          <p className="text-[13px] font-medium text-text-secondary">{t('enrollment.core.web.kpi_proj', { age: p.retireAge })}</p>
-          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-[34px] font-bold leading-none tracking-tight tabular-nums text-text-primary">{p.compact(p.projected)}</span>
-            <span className="text-[12px] text-text-secondary">{`${t('enrollment.core.not_guaranteed')} · ${t('enrollment.core.proj_basis', { rate: p.growthPct })}`}</span>
-          </p>
-          {/* Balance (y) by age (x), each axis named; the line is drawn to fill the plot, so its height is set here */}
-          <div className="mt-4 flex gap-1">
-            <span className="flex w-4 shrink-0 items-center justify-center pb-10" aria-hidden>
+        <div className={CARD}>
+          <dt className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span className={KPI_LABEL}>{t('enrollment.core.web.match_title')}</span>
+            <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold', fullyMatched ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200')}>
+              {fullyMatched ? t('enrollment.core.m_match_full') : t('enrollment.core.m_match_gap', { amount: `${money((fullMatch - match) / 12)}${t('enrollment.core.unit_month')}` })}
+            </span>
+          </dt>
+          <dd className="mt-2">
+            <span className={cn(KPI_VALUE, 'text-emerald-600 dark:text-emerald-400')}>{`+${money(ofYear(match))}`}</span>
+            <span className="ml-1.5 text-[12px] text-text-secondary">{periodInText}</span>
+            <span
+              className="mt-3 block h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10"
+              role="meter"
+              aria-valuemin={0}
+              aria-valuemax={p.cap}
+              aria-valuenow={matchedRate}
+              aria-label={t('enrollment.core.web.match_meter', { rate: matchedRate, cap: p.cap })}
+            >
+              <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, (matchedRate / p.cap) * 100)}%` }} />
+            </span>
+            <span className={cn(KPI_SUB, 'block')}>{t('enrollment.core.web.match_meter', { rate: matchedRate, cap: p.cap })}</span>
+          </dd>
+        </div>
+
+        <div className={CARD}>
+          <dt className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span className={KPI_LABEL}>{t('enrollment.core.web.kpi_rate')}</span>
+            <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold', autoOn ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300')}>
+              {t(autoOn ? 'enrollment.core.web.kpi_auto_on' : 'enrollment.core.web.kpi_auto_off')}
+            </span>
+          </dt>
+          <dd className="mt-2">
+            <span className={KPI_VALUE}>{autoOn ? `${p.total}% → ${lastStep.rate}%` : `${p.total}%`}</span>
+            {/* Each raise to come as a step, the rate today in gray */}
+            {autoOn && (
+              <span className="mt-3 flex h-2 items-end gap-[2px]" aria-hidden>
+                {[{ date: t('enrollment.core.web.auto_today'), rate: p.total }, ...steps].map((row, i) => (
+                  <span key={row.date} title={`${row.date}: ${row.rate}%`} className={cn('h-full flex-1 rounded-full', i === 0 ? 'bg-slate-300 dark:bg-white/25' : 'bg-[#2563EB] dark:bg-blue-400')} style={{ opacity: i === 0 ? 1 : 0.45 + (0.55 * i) / steps.length }} />
+                ))}
+              </span>
+            )}
+            <span className={cn(KPI_SUB, 'block')}>
+              {autoOn ? t('enrollment.core.web.kpi_rate_sub', { by: p.auto.raiseBy, when: p.auto.when, date: steps[0].date }) : t('enrollment.core.web.auto_off')}
+            </span>
+          </dd>
+        </div>
+
+        <div className={CARD}>
+          <dt className={KPI_LABEL}>{t('enrollment.core.web.kpi_proj', { age: p.retireAge })}</dt>
+          <dd className="mt-2">
+            <span className={KPI_VALUE}>{p.compact(p.projected)}</span>
+            <span className={cn(KPI_SUB, 'mt-5 block')}>{t('enrollment.core.web.kpi_proj_note', { rate: p.growthPct })}</span>
+          </dd>
+        </div>
+      </dl>
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        {/* How it grows: the balance by age, every year to explore */}
+        <section className={cn(CARD, 'min-w-0')} aria-labelledby="web-grow">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h3 id="web-grow" className={CARD_TITLE}>{t('enrollment.core.web.grow_title')}</h3>
+            <p className="text-[12px] text-text-secondary">{t('enrollment.core.web.grow_sub')}</p>
+          </div>
+          <div className="mt-2 flex gap-1">
+            <span className="flex w-4 shrink-0 items-center justify-center pb-6" aria-hidden>
               <span className="-rotate-90 whitespace-nowrap text-[11px] font-medium text-text-secondary">{t('enrollment.core.web.axis_balance')}</span>
             </span>
             <div className="min-w-0 flex-1">
-              <div className="relative h-[150px] pl-11">
+              <div className="relative h-[132px] pl-11">
                 {p.yTicks.map((v) => (
                   <div key={v} className="pointer-events-none absolute inset-x-0" style={{ top: `${(1 - v / p.yMax) * 100}%` }} aria-hidden>
                     <span className="absolute left-0 w-9 -translate-y-1/2 text-right text-[11px] leading-none tabular-nums text-text-secondary">{p.tickLabel(v)}</span>
@@ -256,7 +299,7 @@ export function WebSummary(p: WebSummaryProps) {
                   <ProjectionChart
                     points={p.series}
                     startAge={p.age}
-                    height={150}
+                    height={132}
                     yMax={p.yMax}
                     format={p.compact}
                     label={t('enrollment.core.chart_label')}
@@ -269,224 +312,134 @@ export function WebSummary(p: WebSummaryProps) {
                 <span>{t('enrollment.core.at_age', { age: p.midAge })}</span>
                 <span>{t('enrollment.core.at_age', { age: p.retireAge })}</span>
               </div>
-              <p className="mt-1 pl-11 text-center text-[11px] font-medium text-text-secondary" aria-hidden>{t('enrollment.core.web.axis_age')}</p>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* The employer's match beside how your rate rises; the two cards share one height */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Employer match: what this rate earns, then the sum and the US rules behind it */}
-        <section className={cn(CARD, 'flex flex-col')} aria-labelledby="web-match">
-          <div className="flex items-start gap-3">
-            <IconTile icon={PiggyBank} />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <h3 id="web-match" className={CARD_TITLE}>{t('enrollment.core.web.match_title')}</h3>
-                <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold', fullyMatched ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200')}>
-                  {fullyMatched ? t('enrollment.core.m_match_full') : t('enrollment.core.m_match_gap', { amount: `${money((fullMatch - match) / 12)}${t('enrollment.core.unit_month')}` })}
-                </span>
-              </div>
-              <p className="text-[13px] text-text-secondary">{p.matchIntro}</p>
-            </div>
-          </div>
-
-          <dl className="mt-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <div>
-              <dt className="text-[12px] text-text-secondary">{t('enrollment.core.web.match_you_get', { period: periodInTitle })}</dt>
-              <dd className="text-[28px] font-bold leading-tight tabular-nums text-emerald-600 dark:text-emerald-400">{`+${money(ofYear(match))}`}</dd>
-            </div>
-            {/* The most on offer only shows while some of it is still on the table */}
-            {!fullyMatched && (
-              <div className="text-right">
-                <dt className="text-[12px] text-text-secondary">{t('enrollment.core.web.match_max', { period: periodInTitle })}</dt>
-                <dd className="text-[18px] font-bold tabular-nums text-text-primary">{`+${money(ofYear(fullMatch))}`}</dd>
-              </div>
-            )}
-          </dl>
-          <div
-            className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10"
-            role="meter"
-            aria-valuemin={0}
-            aria-valuemax={p.cap}
-            aria-valuenow={matchedRate}
-            aria-label={t('enrollment.core.web.match_meter', { rate: matchedRate, cap: p.cap })}
-          >
-            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, (matchedRate / p.cap) * 100)}%` }} />
-          </div>
-          <p className="mt-1.5 text-[12px] text-text-secondary">{t('enrollment.core.web.match_meter', { rate: matchedRate, cap: p.cap })}</p>
-
-          {limitNotes.length > 0 && (
-            <ul className="mt-4 space-y-1.5 rounded-xl bg-slate-50 px-3 py-2.5 text-[12px] leading-snug text-text-secondary dark:bg-white/[0.05]">
-              {limitNotes.map((line) => (
-                <li key={line} className="flex gap-1.5">
-                  <Info className="mt-px h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
-                  <span>{line}</span>
+        {/* Where it's invested: each fund's share of everything you put in, as a donut with its legend */}
+        <section className={cn(CARD, 'min-w-0')} aria-labelledby="web-funds">
+          <h3 id="web-funds" className={CARD_TITLE}>{t('enrollment.core.sheet_invest')}</h3>
+          <p className="text-[12px] text-text-secondary">{p.investLabel}</p>
+          <div className="mt-2 flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
+            <Donut funds={shares} active={activeFund} onActive={setActiveFund} center={picked ? `${picked.share}%` : String(shares.length)} centerSub={picked ? picked.ticker : t('enrollment.core.web.funds_count', { count: shares.length })} />
+            <ul className="w-full min-w-0 flex-1 space-y-0.5">
+              {shares.map((f) => (
+                <li key={f.ticker}>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setActiveFund(f.ticker)}
+                    onMouseLeave={() => setActiveFund(null)}
+                    onFocus={() => setActiveFund(f.ticker)}
+                    onBlur={() => setActiveFund(null)}
+                    aria-label={`${f.name}, ${f.ticker}${f.assetClass ? `, ${f.assetClass}` : ''}: ${t('enrollment.core.web.share', { pct: f.share })}`}
+                    className={cn('flex w-full items-center gap-2 rounded-lg px-1.5 py-[3px] text-left text-[12.5px] transition-colors', FOCUS, activeFund === f.ticker && 'bg-slate-100 dark:bg-white/[0.06]', activeFund && activeFund !== f.ticker && 'opacity-50')}
+                  >
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: f.color }} aria-hidden />
+                    <span className="min-w-0 flex-1 truncate font-medium text-text-primary">{f.name}</span>
+                    <span className="font-semibold tabular-nums text-text-primary">{`${f.share}%`}</span>
+                  </button>
                 </li>
               ))}
             </ul>
-          )}
-
-          {/* How the match is paid, at the foot of the card */}
-          <dl className="mt-auto divide-y divide-slate-200/80 pt-5 text-[13px] dark:divide-white/10">
-            {matchFacts.map((f) => (
-              <div key={f.label} className="flex items-baseline justify-between gap-4 py-2.5 first:border-t first:border-slate-200/80 dark:first:border-white/10">
-                <dt className="text-text-secondary">{f.label}</dt>
-                <dd className="text-right font-semibold text-text-primary">{f.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        {/* Auto-increase: the three facts that matter, then every raise to come with its date and what you'd save */}
-        <section className={cn(CARD, 'flex flex-col')} aria-labelledby="web-auto">
-          <div className="flex items-start gap-3">
-            <IconTile name="goals" />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <h3 id="web-auto" className={CARD_TITLE}>{t('enrollment.core.row_auto')}</h3>
-                <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold', autoOn ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300')}>
-                  {t(autoOn ? 'enrollment.core.web.auto_on' : 'enrollment.core.web.auto_off_tag')}
-                </span>
-              </div>
-              <p className="text-[13px] text-text-secondary">
-                {autoOn ? t('enrollment.core.web.auto_sub', { by: p.auto.raiseBy, when: p.auto.when, cap: p.auto.stopAt }) : t('enrollment.core.web.auto_off')}
-              </p>
-            </div>
           </div>
-
-          {autoOn && (
-            <>
-              {/* Three tiles side by side; on a phone, three rows with the figure on the right */}
-              <dl className="mt-5 grid gap-2 sm:grid-cols-3">
-                {[
-                  { label: t('enrollment.core.web.auto_f_by'), value: `+${p.auto.raiseBy}%`, sub: p.auto.whenLabel },
-                  { label: t('enrollment.core.web.auto_f_next'), value: steps[0].date, sub: t('enrollment.core.web.auto_f_next_sub', { rate: steps[0].rate }) },
-                  { label: t('enrollment.core.web.auto_f_cap'), value: `${p.auto.stopAt}%`, sub: t('enrollment.core.web.auto_f_cap_sub', { date: steps[steps.length - 1].date }) },
-                ].map((f) => (
-                  <div key={f.label} className="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 sm:block dark:bg-white/[0.05]">
-                    <dt className="text-[11px] font-medium text-text-secondary">{f.label}</dt>
-                    <dd className="text-right sm:mt-0.5 sm:text-left">
-                      <span className="block text-[15px] font-bold leading-5 tabular-nums text-text-primary">{f.value}</span>
-                      <span className="mt-0.5 block text-[11px] leading-snug text-text-secondary">{f.sub}</span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-
-              <div className={cn('mt-4', TABLE_ON_CARD)}>
-                <table className="w-full text-[13px]">
-                  <caption className="sr-only">{t('enrollment.core.sum_schedule')}</caption>
-                  <thead>
-                    <tr className="border-b border-slate-200 text-left text-[12px] text-text-secondary dark:border-white/10">
-                      <th scope="col" className="py-1.5 pr-3 font-semibold">{t('enrollment.core.web.auto_when')}</th>
-                      <th scope="col" className="py-1.5 pr-3 font-semibold">{t('enrollment.core.web.auto_rate')}</th>
-                      <th scope="col" className="py-1.5 pr-3 text-right font-semibold">{t('enrollment.core.web.auto_amount', { period: periodInTitle })}</th>
-                      <th scope="col" className="py-1.5 text-right font-semibold">{t('enrollment.core.web.auto_change')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[{ date: t('enrollment.core.web.auto_today'), rate: p.total, yearly: yearlyYou }, ...steps].map((row, i) => (
-                      <tr key={row.date} className="border-b border-slate-100 last:border-0 dark:border-white/[0.06]">
-                        <th scope="row" className={cn('whitespace-nowrap py-2 pr-3 text-left text-text-primary', i === 0 ? 'font-semibold' : 'font-medium')}>{row.date}</th>
-                        <td className="py-2 pr-3">
-                          <span className="flex items-center gap-2">
-                            <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-slate-100 sm:block dark:bg-white/10" aria-hidden>
-                              <span className={cn('block h-full rounded-full', i === 0 ? 'bg-slate-400' : 'bg-[#2563EB] dark:bg-blue-400')} style={{ width: `${Math.min(100, (row.rate / p.auto.stopAt) * 100)}%` }} />
-                            </span>
-                            <span className="font-semibold tabular-nums text-text-primary">{`${row.rate}%`}</span>
-                          </span>
-                        </td>
-                        <td className="py-2 pr-3 text-right font-semibold tabular-nums text-text-primary">{p.money(ofYear(row.yearly))}</td>
-                        <td className="py-2 text-right tabular-nums text-text-secondary">{i === 0 ? '' : `+${p.money(ofYear(row.yearly - yearlyYou))}`}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Where each raise goes, and what it means for the match */}
-              <p className="mt-auto pt-4 text-[12px] leading-snug text-text-secondary">
-                {`${t(`enrollment.core.web.auto_goes_${p.auto.goesTo}`)} ${fullyMatched ? t('enrollment.core.web.auto_match_full', { cap: p.cap }) : t('enrollment.core.web.auto_match_grows', { cap: p.cap })}`}
-              </p>
-            </>
-          )}
+          {/* What each source puts in, or with a fund picked, how much of each source goes to it */}
+          <p className="mt-3 border-t border-slate-200/80 pt-2.5 text-[12px] leading-snug text-text-secondary dark:border-white/10" aria-live="polite">
+            <span className="font-semibold text-text-primary">{picked ? t('enrollment.core.web.fund_by_source', { name: picked.name }) : t('enrollment.core.web.fund_in', { period: periodInTitle })}</span>
+            {` ${bySource}`}
+          </p>
         </section>
       </div>
 
-      {/* Investments, full width: one row per fund, one column per source */}
-      <section className={CARD} aria-labelledby="web-funds">
-        <div className="flex items-center gap-3">
-          <IconTile name="investments" />
-          <div>
-            <h3 id="web-funds" className={CARD_TITLE}>{t('enrollment.core.sheet_invest')}</h3>
-            <p className="text-[13px] text-text-secondary">{t('enrollment.core.web.funds_sub', { invest: p.investLabel, growth: p.growthPct })}</p>
-          </div>
-        </div>
-          <div className={cn('mt-4 overflow-x-auto', TABLE_ON_CARD)}>
-            <table className="w-full border-collapse text-[12px] sm:text-[13px]">
-              <caption className="sr-only">{t('enrollment.core.ed.funds')}</caption>
-              <thead>
-                <tr className="border-b border-slate-200 text-[12px] text-text-secondary dark:border-white/10">
-                  <th scope="col" className="py-2 pr-3 text-left font-semibold">{t('enrollment.core.ed.funds')}</th>
-                  <th scope="col" className="hidden w-[28%] py-2 pl-3 text-left font-semibold md:table-cell">{t('enrollment.core.web.fund_share')}</th>
-                  {p.fundGroups.map((g) => (
-                    // Long source names (Spanish) wrap onto two lines rather than pushing a column out of view
-                    <th key={g.key} scope="col" className="py-2 pl-2 text-right align-bottom font-semibold sm:pl-3">
-                      <span className="inline-flex items-center justify-end gap-1.5 text-balance">
-                        <span className={cn('hidden h-2 w-2 shrink-0 rounded-full sm:inline-block', g.bar)} aria-hidden />
-                        {g.label}
-                      </span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {funds.map((fund) => (
-                  <tr key={fund.ticker} className="border-b border-slate-100 align-top dark:border-white/[0.06]">
-                    <th scope="row" className="py-2.5 pr-3 text-left font-normal">
-                      <span className="flex items-start gap-2 sm:gap-2.5">
-                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full sm:h-2.5 sm:w-2.5" style={{ backgroundColor: fund.color }} aria-hidden />
-                        <span className="min-w-0">
-                          <span className="block font-semibold text-text-primary">{fund.name}</span>
-                          <span className="block text-[12px] text-text-secondary">{fund.assetClass ? `${fund.ticker} · ${fund.assetClass}` : fund.ticker}</span>
-                        </span>
-                      </span>
-                    </th>
-                    {/* Its share of everything you put in, as a bar in the fund's colour */}
-                    <td className="hidden py-2.5 pl-3 md:table-cell">
-                      <span className="flex items-center gap-2.5 pt-1">
-                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" aria-hidden>
-                          <span className="block h-full rounded-full" style={{ width: `${(fundShare(fund.ticker) / shareMax) * 100}%`, backgroundColor: fund.color }} />
-                        </span>
-                        <span className="w-9 text-right font-semibold tabular-nums text-text-primary">{`${fundShare(fund.ticker)}%`}</span>
-                      </span>
-                    </td>
-                    {p.fundGroups.map((g) => {
-                      const pct = g.funds.find((f) => f.ticker === fund.ticker)?.pct ?? 0
-                      return (
-                        <td key={g.key} className={cn('py-2.5 pl-2 text-right tabular-nums sm:pl-3', pct > 0 ? 'font-semibold text-text-primary' : 'text-text-secondary')}>
-                          {`${pct}%`}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-              {/* What goes into each source, in the period picked above */}
-              <tfoot>
-                <tr className="text-[12px]">
-                  <th scope="row" className="pt-2.5 pr-3 text-left font-semibold text-text-secondary">{t('enrollment.core.web.fund_in', { period: periodInTitle })}</th>
-                  <td className="hidden md:table-cell" aria-hidden />
-                  {p.fundGroups.map((g) => (
-                    <td key={g.key} className="pt-2.5 pl-2 text-right font-semibold tabular-nums text-text-primary sm:pl-3">{p.money(ofYear(g.yearly))}</td>
-                  ))}
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+      {/* The plan's details in one grid: each part going in, then how the match is paid */}
+      <section className={CARD} aria-labelledby="web-details">
+        <h3 id="web-details" className="sr-only">{t('enrollment.core.web.details_title')}</h3>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5 lg:grid-cols-4">
+          {parts.map((s) => (
+            <div
+              key={s.key}
+              {...hover(s.key)}
+              className={cn('min-w-0 rounded-lg transition-opacity', activeFlow && activeFlow !== s.key && 'opacity-50')}
+            >
+              <dt className="flex items-center gap-1.5 text-[12px] font-medium text-text-secondary">
+                <span className={cn('h-2 w-2 shrink-0 rounded-full', s.bar)} aria-hidden />
+                {s.label}
+              </dt>
+              <dd className="mt-0.5 text-[13px] text-text-secondary">
+                <span className={cn('text-[15px] font-bold tabular-nums text-text-primary', s.tone)}>{s.value}</span>
+                {` · ${s.note}`}
+              </dd>
+            </div>
+          ))}
+          {matchFacts.map((f) => (
+            <div key={f.label} className="min-w-0 border-t border-slate-200/80 pt-2.5 dark:border-white/10">
+              <dt className="text-[12px] font-medium text-text-secondary">{f.label}</dt>
+              <dd className="mt-0.5 text-[13px] font-semibold text-text-primary">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {/* Where each raise goes and what it means for the match, and any IRS limit that changes these numbers */}
+        <ul className="mt-2.5 space-y-1 text-[12px] leading-snug text-text-secondary">
+          {autoOn && <li>{`${t(`enrollment.core.web.auto_goes_${p.auto.goesTo}`)} ${fullyMatched ? t('enrollment.core.web.auto_match_full', { cap: p.cap }) : t('enrollment.core.web.auto_match_grows', { cap: p.cap })}`}</li>}
+          {limitNotes.map((line) => (
+            <li key={line} className="flex gap-1.5">
+              <Info className="mt-px h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
       </section>
+    </div>
+  )
+}
+
+/**
+ * Each fund's share as a ring: thin segments with a 2px gap between them. Hovering a segment picks its fund, the
+ * same as its row in the legend beside it, and the middle says what's picked.
+ */
+function Donut({
+  funds,
+  active,
+  onActive,
+  center,
+  centerSub,
+}: {
+  funds: { ticker: string; color: string; share: number }[]
+  active: string | null
+  onActive: (ticker: string | null) => void
+  center: string
+  centerSub: string
+}) {
+  const R = 46
+  const C = 2 * Math.PI * R
+  const total = funds.reduce((sum, f) => sum + f.share, 0) || 1
+  const gap = funds.length > 1 ? 2.5 : 0
+  /** Each segment's length and where it starts along the ring */
+  const segs = funds.map((f, i) => ({ ...f, len: (f.share / total) * C, at: funds.slice(0, i).reduce((sum, g) => sum + (g.share / total) * C, 0) }))
+  return (
+    <div className="relative h-[120px] w-[120px] shrink-0" aria-hidden>
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+        <circle cx="60" cy="60" r={R} fill="none" strokeWidth="14" className="stroke-slate-100 dark:stroke-white/10" />
+        {segs.map((f) => (
+            <circle
+              key={f.ticker}
+              cx="60"
+              cy="60"
+              r={R}
+              fill="none"
+              stroke={f.color}
+              strokeWidth={active === f.ticker ? 16 : 14}
+              strokeDasharray={`${Math.max(0.1, f.len - gap)} ${C}`}
+              strokeDashoffset={-f.at}
+              onMouseEnter={() => onActive(f.ticker)}
+              onMouseLeave={() => onActive(null)}
+              className={cn('cursor-pointer transition-[opacity,stroke-width]', active && active !== f.ticker && 'opacity-30')}
+            />
+        ))}
+      </svg>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[20px] font-bold leading-none tabular-nums text-text-primary">{center}</span>
+        <span className="mt-1 text-[11px] font-medium text-text-secondary">{centerSub}</span>
+      </div>
     </div>
   )
 }

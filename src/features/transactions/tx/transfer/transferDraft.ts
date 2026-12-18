@@ -56,7 +56,7 @@ const CLASS_KEY: Record<PlanFund['assetClass'], string> = {
   'U.S. Equity': 'us',
   'International Equity': 'intl',
   'Taxable Bond': 'bond',
-  'Real Estate': 'real_estate',
+  'Sector Equity': 'sector',
 }
 
 /** Funds grouped by asset class, in the lineup's order, for a grouped picker */

@@ -6,6 +6,9 @@ import { useFooterLift } from '@/lib/useFooterLift'
 import { useAIStore } from '@/core/store/aiStore'
 import { useFeedbackUiStore } from '@/core/store/feedbackUiStore'
 import { CoreAIPanel } from '@/features/ai/components/CoreAIPanel'
+import { LoanWorkspace } from '@/features/loan-assistant/components/LoanWorkspace'
+import { LoanChoiceDialog } from '@/features/loan-assistant/components/LoanChoiceDialog'
+import { WithdrawalWorkspace } from '@/features/loan-assistant/components/WithdrawalWorkspace'
 import { AISearchPalette } from '@/features/ai/components/AISearchPalette'
 import { useAppBlockingOverlay } from '@/features/ai/hooks/useAppBlockingOverlay'
 
@@ -72,6 +75,9 @@ export function GlobalAskCoreAILayer() {
   return (
     <>
       <CoreAIPanel />
+      <LoanWorkspace />
+      <WithdrawalWorkspace />
+      <LoanChoiceDialog />
       <AISearchPalette />
       {pill ? createPortal(pill, document.body) : null}
     </>

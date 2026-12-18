@@ -1,12 +1,12 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Ban, ChevronRight, CircleSlash } from 'lucide-react'
+import { Ban, Check, ChevronRight, CircleSlash } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/button'
 import { usd } from '@/features/transactions/tx/txData'
 import { useAssistant } from '../assistantStore'
 import type { InServiceKind } from '../services/planService'
-import { Body, CardHeading, CardShell, Fine, StatusBadge } from './parts'
+import { CardHeading, CardShell, Fine, ResultHero, StatusBadge } from './parts'
 import type { PathLinks } from './LoanCards'
 
 const ageText = (age: number) => (age % 1 === 0.5 ? `${Math.floor(age)}½` : String(age))
@@ -81,21 +81,17 @@ export function WithdrawalBlockedCard({ kind, active, links }: { kind: InService
       ? t('assist.w.blocked_age', { opens: ageText(c.blocked.opensAtAge), age: ageText(c.blocked.age) })
       : t('assist.w.blocked_little', { min: usd(c.blocked.min) })
   return (
-    <CardShell labelledBy={id} className="px-4 py-4">
-      <CardHeading id={id}>
-        <span className="flex items-center gap-2">
-          <Ban aria-hidden className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-          {t('assist.w.blocked_title', { kind: t(`tx.withdrawal.kind_${kind}`) })}
-        </span>
-      </CardHeading>
-      <Body className="mt-1.5">{why}</Body>
-      <Fine className="mt-1.5">{t('assist.w.blocked_no_exceptions')}</Fine>
-      <p className="mt-2.5 flex items-center gap-1.5 text-[13px] font-semibold text-card-foreground">
+    <CardShell labelledBy={id} className="pb-4">
+      <ResultHero tone="blocked" Icon={Ban} id={id} title={t('assist.w.blocked_title', { kind: t(`tx.withdrawal.kind_${kind}`) })}>
+        <span className="text-card-foreground">{why}</span>
+      </ResultHero>
+      <Fine className="px-4 text-center">{t('assist.w.blocked_no_exceptions')}</Fine>
+      <p className="mt-2.5 flex items-center justify-center gap-1.5 px-4 text-[13px] font-semibold text-card-foreground">
         <CircleSlash aria-hidden className="h-4 w-4 text-muted-foreground" />
         {t('assist.w.no_request')}
       </p>
       {active && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4">
           <Button type="button" variant="outline" onClick={change} className={PILL}>
             {t('assist.w.change_option')}
           </Button>
@@ -120,11 +116,12 @@ export function WithdrawalReadyCard({ active, onContinue }: { active: boolean; o
   const c = w.lookup?.choices.find((x) => x.kind === w.selected)
   if (!c) return null
   return (
-    <CardShell labelledBy={id} className="px-4 py-4">
-      <CardHeading id={id}>{t(`tx.withdrawal.kind_${c.kind}`)}</CardHeading>
-      {w.reason && <p className="mt-0.5 text-[13px] font-medium text-muted-foreground">{t('assist.w.reason_line', { reason: t(`tx.withdrawal.reason_${w.reason}`) })}</p>}
-      <Body className="mt-1.5">{t('assist.w.ready_body', { amount: usd(c.max) })}</Body>
-      <Fine className="mt-1.5">{t('assist.w.ready_next')}</Fine>
+    <CardShell labelledBy={id} className="px-4 pb-4">
+      <ResultHero tone="success" Icon={Check} id={id} title={t(`tx.withdrawal.kind_${c.kind}`)}>
+        {w.reason && <p className="font-medium">{t('assist.w.reason_line', { reason: t(`tx.withdrawal.reason_${w.reason}`) })}</p>}
+        <p className="mt-1 text-card-foreground">{t('assist.w.ready_body', { amount: usd(c.max) })}</p>
+      </ResultHero>
+      <Fine className="text-center">{t('assist.w.ready_next')}</Fine>
       {active && (
         <>
           <Button type="button" onClick={onContinue} className="mt-3 h-11 w-full rounded-full text-[14px] font-semibold">

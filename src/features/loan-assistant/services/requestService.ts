@@ -1,4 +1,5 @@
 import type { Scenario } from '../scenarios'
+import type { LoanType } from './loanPlan'
 import type { LoanQuote } from './quoteService'
 
 /**
@@ -8,6 +9,7 @@ import type { LoanQuote } from './quoteService'
  */
 
 export interface LoanRequestPayload {
+  type: LoanType
   quote: LoanQuote
   /** When the participant signed the agreement, if the plan asked for a signature */
   signedAt?: number

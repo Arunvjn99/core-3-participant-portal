@@ -1,10 +1,10 @@
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ChevronRight, RefreshCw, ShieldAlert, Sparkles, TrendingUp } from 'lucide-react'
+import { ArrowRight, RefreshCw, ShieldAlert, TrendingUp } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { BODY_TEXT, HEADING } from '@/features/enrollment/enrollmentUi'
-import { CenterCard, CenterCardHeader } from '@/features/transactions/tx/center/centerParts'
-import { SECTION_SUB } from '../invStyles'
+import { CenterCard } from '@/features/transactions/tx/center/centerParts'
+import { InvHeader, Tag } from '../invUi'
 import { getAppDateLocale } from '@/lib/dateLocale'
 import { useRetirementProjection } from '@/features/retirement/useRetirementProjection'
 import { useElectionsStore } from '@/features/plan/electionsStore'
@@ -18,14 +18,15 @@ const ACTIONS = [
 ] as const
 
 /**
- * A short list of next steps, one row each like the Transaction Center's: a soft icon, what to do, why, and what it
- * could add. The whole row opens that flow, so no row needs a coloured button of its own.
+ * A short list of next steps: a quiet icon tile, what to do, why, what it could add and where it leads. The whole item
+ * opens that flow, so none needs a coloured button of its own. The card spans the page, so from 1024px the three sit
+ * side by side with a rule between them; smaller screens stack them.
  */
 function RecommendedActions() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const locale = getAppDateLocale()
-  // Saving 2% more: the same projection as the dashboard and the Retirement Planning card's +2% tab
+  // Saving 2% more: the same projection as the dashboard and Manage Plan
   const p = useRetirementProjection()
   const rate = p.data.contributionPercent
   const added = Math.max(0, p.outcome({ ratePercent: rate + 2 }).balance - p.current.balance)
@@ -45,30 +46,29 @@ function RecommendedActions() {
 
   return (
     <CenterCard noPadding className="flex h-full flex-col overflow-hidden">
-      <div className="px-5 pt-5 sm:px-6 sm:pt-6">
-        <CenterCardHeader Icon={Sparkles} title={t('investments.reco_section_title')} />
-        <p className={SECTION_SUB}>{t('investments.reco_section_subtitle')}</p>
-      </div>
-      <ul className="flex flex-1 flex-col divide-y divide-slate-200/80 border-t border-slate-200/80 dark:divide-white/10 dark:border-white/10">
-        {ACTIONS.map(({ id, Icon, to }) => (
-          <li key={id} className="flex flex-1">
+      <InvHeader title={t('investments.reco_section_title')} sub={t('investments.reco_section_subtitle')} className="mb-3 px-5 pt-5 sm:px-6 sm:pt-6" />
+      <ul className="flex flex-1 flex-col px-2 pb-2 sm:px-3 sm:pb-3 lg:grid lg:grid-cols-3">
+        {ACTIONS.map(({ id, Icon, to }, i) => (
+          <li key={id} className={cn('flex flex-1', i > 0 && 'border-t border-slate-200/70 lg:border-l lg:border-t-0 dark:border-white/10')}>
             <button
               type="button"
               onClick={() => navigate(to)}
-              className="group flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-slate-900/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6 dark:hover:bg-white/5"
+              className="group flex w-full items-start gap-3.5 rounded-xl px-3 py-3.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary dark:hover:bg-white/[0.04]"
             >
-              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 ring-1 ring-blue-100 dark:bg-blue-500/15 dark:text-blue-200 dark:ring-blue-400/20">
+              <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-white/[0.07] dark:text-slate-200">
                 <Icon className="h-[18px] w-[18px]" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className={cn('block text-[14px] font-bold', HEADING)}>{t(`investments.reco_${id}_title`)}</span>
+                <span className={cn('block text-[14.5px] font-semibold', HEADING)}>{t(`investments.reco_${id}_title`)}</span>
                 <span className={cn('mt-0.5 block text-[13px] leading-snug', BODY_TEXT)}>{t(`investments.reco_${id}_desc`, vars)}</span>
-                <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] font-semibold">
-                  <span className="text-emerald-700 dark:text-emerald-300">{t(`investments.reco_${id}_improve`, vars)}</span>
-                  <span className="text-primary dark:text-blue-300">{t(`investments.reco_${id}_cta`)}</span>
+                <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <Tag tone="good">{t(`investments.reco_${id}_improve`, vars)}</Tag>
+                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary dark:text-blue-300">
+                    {t(`investments.reco_${id}_cta`)}
+                    <ArrowRight aria-hidden className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                  </span>
                 </span>
               </span>
-              <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
             </button>
           </li>
         ))}

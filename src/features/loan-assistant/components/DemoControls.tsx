@@ -15,7 +15,7 @@ export function LoanAssistantDemoControls() {
   const loan = useAssistant((x) => x.loan)
   const id = useId()
   const toReview = secondsToReview(loan)
-  const toSubmit = loan.metrics.askedAt !== undefined && loan.metrics.submittedAt !== undefined ? (loan.metrics.submittedAt - loan.metrics.askedAt) / 1000 : undefined
+  const toSubmit = loan.metrics.startedAt !== undefined && loan.metrics.submittedAt !== undefined ? (loan.metrics.submittedAt - loan.metrics.startedAt) / 1000 : undefined
   const secs = (n: number) => t('assist.demo_secs', { count: Math.max(1, Math.round(n)) })
 
   return (

@@ -11,7 +11,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useProfileStore } from '@/features/profile/profileStore'
 import { usd } from '@/features/transactions/tx/txData'
 import { canConfirm, useAssistant } from '../assistantStore'
-import { amountStatus } from '../services/planService'
+import { amountStatus, feesTotal, termsOf, type LoanTypeTerms } from '../services/planService'
+import type { LoanType } from '../services/loanPlan'
 import type { QuoteField } from '../services/quoteService'
 import { CardHeading, CardShell, EstimateBadge, SourceTag, type Source } from './parts'
 
@@ -25,10 +26,10 @@ function fmt(field: QuoteField, n: number, t: (k: string, o?: Record<string, unk
 }
 
 /**
- * The one review card for a loan, shown once the participant has picked a term. Each figure is tagged with where it
- * came from: the amount they asked for, the term they picked, the plan's rules, what's on file, and estimates worked
- * out by the quote service. Amount and term stay editable; any change to them or to the rate asks for a fresh review
- * (and signature) before the request can be sent.
+ * The one review for a loan, shown once the participant has made their choices. Each figure is tagged with where it
+ * came from: the type, amount and term they chose, the plan's rules, what's on file, and estimates worked out by the
+ * quote service. Type, amount and term stay editable; any change to them or to the rate asks for a fresh review (and
+ * signature) before the request can be sent. Nothing is sent until they sign, tick the box and press Confirm.
  */
 export function LoanReviewCard() {
   const { t } = useTranslation()
@@ -37,7 +38,7 @@ export function LoanReviewCard() {
   const fullName = useProfileStore((p) => `${p.personal.firstName} ${p.personal.lastName}`.trim())
   const titleId = useId()
   const L = s.lookup
-  if (!L || s.amount === undefined || s.months === undefined) return null
+  if (!L || s.amount === undefined || s.months === undefined || !s.loanType) return null
 
   const q = s.quote
   const editable = s.stage === 'review'
@@ -50,7 +51,7 @@ export function LoanReviewCard() {
   }
   const pay = t(`profile.d.payroll_${L.payFrequency}`)
 
-  const missing = !q ? 'term' : !s.ack ? 'ack' : L.signatureRequired && !s.signedAt ? 'sign' : null
+  const missing = !s.ack ? 'ack' : L.signatureRequired && !s.signedAt ? 'sign' : null
   const buttonText =
     s.stage === 'confirming'
       ? t('assist.review.btn_checking_quote')
@@ -88,14 +89,18 @@ export function LoanReviewCard() {
       )}
 
       <dl className="divide-y divide-border border-y border-border">
+        <TypeRow type={s.loanType} types={L.types} editable={editable} />
+
         <AmountRow amount={s.amount} min={L.minAmount} max={L.maxAmount} editable={editable} was={was('amount')} />
 
-        <TermRow months={s.months} terms={L.termsMonths} editable={editable} was={was('months')} />
+        <TermRow months={s.months} terms={termsOf(L, s.loanType)} editable={editable} was={was('months')} />
 
         {q && (
           <Row label={t('assist.review.payment')} source="estimate" changed={!!was('perPaycheck')}>
             <Value strong>{usd(q.perPaycheck, true)}</Value>
             <Sub>{t('assist.review.payment_sub', { count: q.payments })}</Sub>
+            <Sub>{t('assist.review.pay_schedule', { pay })}</Sub>
+            <Sub>{t('assist.review.first_payment')}</Sub>
             {was('perPaycheck') && <Was>{was('perPaycheck')}</Was>}
           </Row>
         )}
@@ -106,15 +111,17 @@ export function LoanReviewCard() {
           {was('ratePct') && <Was>{was('ratePct')}</Was>}
         </Row>
 
-        <Row label={t('assist.review.fees')} source="plan">
-          <Value>{t('assist.review.fee_value', { fee: usd(L.originationFee) })}</Value>
-          <Sub>{t('assist.review.fee_sub', { amount: usd(s.amount - L.originationFee) })}</Sub>
+        <Row label={t('assist.review.fees')} source="plan" changed={!!was('gross')}>
+          <Value>{usd(feesTotal(L.fees), true)}</Value>
+          {L.fees.map((f) => (
+            <Sub key={f.id}>{t('assist.review.fee_item', { name: t(`assist.fee.${f.id}`), amount: usd(f.amount, true) })}</Sub>
+          ))}
+          {q && <Sub>{t('assist.review.fee_sub', { gross: usd(q.gross, true) })}</Sub>}
         </Row>
 
         <Row label={t('assist.review.paid_to')} source="on_file">
           <Value>{`${L.payout.bankName} ••${L.payout.last4}`}</Value>
-          <Sub>{t('assist.review.repaid_by')}</Sub>
-          <Sub>{t('assist.review.pay_schedule', { pay })}</Sub>
+          <Sub>{t('assist.review.paid_by', { days: L.processingDays })}</Sub>
         </Row>
       </dl>
 
@@ -173,15 +180,17 @@ export function LoanReviewCard() {
                 onClick={() => void confirm()}
                 disabled={!canConfirm(s)}
                 aria-busy={busy || undefined}
-                aria-describedby={`${titleId}-hint`}
+                aria-describedby={busy || missing ? `${titleId}-hint` : undefined}
                 className="h-11 w-full rounded-full text-[14px] font-semibold"
               >
                 {busy && <Loader2 aria-hidden className="animate-spin motion-reduce:animate-none" />}
                 {buttonText}
               </Button>
-              <p id={`${titleId}-hint`} role={busy ? 'status' : undefined} className="mt-2 text-center text-[12px] leading-snug text-muted-foreground">
-                {busy ? t(`assist.review.busy_${s.stage}`) : missing ? t(`assist.review.missing_${missing}`) : t('assist.review.not_approval')}
-              </p>
+              {(busy || missing) && (
+                <p id={`${titleId}-hint`} role={busy ? 'status' : undefined} className="mt-2 text-center text-[12px] leading-snug text-muted-foreground">
+                  {busy ? t(`assist.review.busy_${s.stage}`) : t(`assist.review.missing_${missing}`)}
+                </p>
+              )}
             </div>
           </>
         )}
@@ -192,7 +201,7 @@ export function LoanReviewCard() {
 
 const CHANGED = 'bg-amber-50/80 dark:bg-amber-500/10'
 
-function Row({ label, source, changed, children }: { label: string; source: Source; changed?: boolean; children: ReactNode }) {
+export function Row({ label, source, changed, children }: { label: string; source: Source; changed?: boolean; children: ReactNode }) {
   return (
     <div className={cn('flex items-start justify-between gap-x-4 px-4 py-2', changed && CHANGED)}>
       <dt className="flex shrink-0 flex-col items-start">
@@ -204,14 +213,14 @@ function Row({ label, source, changed, children }: { label: string; source: Sour
   )
 }
 
-const Value = ({ children, strong }: { children: ReactNode; strong?: boolean }) => (
+export const Value = ({ children, strong }: { children: ReactNode; strong?: boolean }) => (
   <span className={cn('text-card-foreground', strong ? 'text-[17px] font-bold tabular-nums' : 'text-[14px] font-semibold')}>{children}</span>
 )
-const Sub = ({ children }: { children: ReactNode }) => <span className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{children}</span>
+export const Sub = ({ children }: { children: ReactNode }) => <span className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{children}</span>
 const Was = ({ children }: { children: ReactNode }) => <span className="mt-0.5 text-[12px] font-medium text-amber-800 dark:text-amber-300">{children}</span>
 
 /** Edit, as a text link beside a figure */
-const EditLink = ({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) => (
+export const EditLink = ({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) => (
   <Button type="button" variant="link" onClick={onClick} aria-label={label} className="h-auto p-0 text-[13px] font-semibold">
     {children}
   </Button>
@@ -236,69 +245,122 @@ function AmountRow({ amount, min, max, editable, was }: { amount: number; min: n
   }
 
   return (
-    <div className={cn('px-4 py-2', was && CHANGED)}>
-      <div className="flex items-start justify-between gap-x-4">
-        <dt className="flex shrink-0 flex-col items-start">
-          <Label htmlFor={draft !== null ? inputId : undefined} className="text-[13px] font-semibold leading-normal text-card-foreground">
-            {t('assist.review.amount')}
-          </Label>
-          <SourceTag source="request" />
-        </dt>
-        <dd className="flex min-w-0 flex-col items-end text-right">
-          <span className="flex items-center gap-2">
-            <Value strong>{usd(amount)}</Value>
-            {editable && draft === null && (
-              <EditLink label={t('assist.review.edit_amount')} onClick={() => setDraft(String(amount))}>
-                {t('tx.common.edit')}
-              </EditLink>
-            )}
-          </span>
-          <Sub>{t('assist.review.range', { min: usd(min), max: usd(max) })}</Sub>
-          {was && <Was>{was}</Was>}
-        </dd>
-      </div>
+    <div className={cn('flex flex-wrap items-start justify-between gap-x-4 px-4 py-2', was && CHANGED)}>
+      <dt className="flex shrink-0 flex-col items-start">
+        <Label htmlFor={draft !== null ? inputId : undefined} className="text-[13px] font-semibold leading-normal text-card-foreground">
+          {t('assist.review.amount')}
+        </Label>
+        <SourceTag source="choice" />
+      </dt>
+      <dd className="flex min-w-0 flex-1 flex-col items-end text-right">
+        <span className="flex items-center gap-2">
+          <Value strong>{usd(amount)}</Value>
+          {editable && draft === null && (
+            <EditLink label={t('assist.review.edit_amount')} onClick={() => setDraft(String(amount))}>
+              {t('tx.common.edit')}
+            </EditLink>
+          )}
+        </span>
+        <Sub>{t('assist.review.range', { min: usd(min), max: usd(max) })}</Sub>
+        {was && <Was>{was}</Was>}
+      </dd>
       {draft !== null && (
-        <form onSubmit={submit} className="mt-2.5 flex flex-wrap items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="relative">
-              <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-muted-foreground">
-                $
-              </span>
-              <Input
-                id={inputId}
-                autoFocus
-                inputMode="decimal"
-                value={draft}
-                onChange={(e) => {
-                  setDraft(e.target.value)
-                  setError(null)
-                }}
-                aria-invalid={!!error || undefined}
-                aria-describedby={error ? `${inputId}-err` : undefined}
-                className="h-10 rounded-xl pl-7 text-[14px] font-semibold tabular-nums md:text-[14px]"
-              />
+        <dd className="basis-full">
+          <form onSubmit={submit} className="mt-2.5 flex flex-wrap items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="relative">
+                <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-muted-foreground">
+                  $
+                </span>
+                <Input
+                  id={inputId}
+                  autoFocus
+                  inputMode="decimal"
+                  value={draft}
+                  onChange={(e) => {
+                    setDraft(e.target.value)
+                    setError(null)
+                  }}
+                  aria-invalid={!!error || undefined}
+                  aria-describedby={error ? `${inputId}-err` : undefined}
+                  className="h-10 rounded-xl pl-7 text-[14px] font-semibold tabular-nums md:text-[14px]"
+                />
+              </div>
+              {error && (
+                <p id={`${inputId}-err`} role="alert" className="mt-1 text-[12px] font-medium text-destructive">
+                  {error}
+                </p>
+              )}
             </div>
-            {error && (
-              <p id={`${inputId}-err`} role="alert" className="mt-1 text-[12px] font-medium text-destructive">
-                {error}
-              </p>
-            )}
-          </div>
-          <Button type="submit" variant="outline" className="h-10 rounded-full px-4 text-[13px]">
-            {t('assist.review.update')}
-          </Button>
-          <Button
-            type="button"
-            variant="link"
-            onClick={() => {
-              setDraft(null)
-              setError(null)
+            <Button type="submit" variant="outline" className="h-10 rounded-full px-4 text-[13px]">
+              {t('assist.review.update')}
+            </Button>
+            <Button
+              type="button"
+              variant="link"
+              onClick={() => {
+                setDraft(null)
+                setError(null)
+              }}
+              className="h-10 px-1 text-[13px]"
+            >
+              {t('tx.common.cancel')}
+            </Button>
+          </form>
+        </dd>
+      )}
+    </div>
+  )
+}
+
+/** The loan type the participant picked, with Edit: the plan's types as a toggle group. A type whose terms don't include
+ * the one on the review sends the chat back to ask for a term. */
+function TypeRow({ type, types, editable }: { type: LoanType; types: LoanTypeTerms[]; editable: boolean }) {
+  const { t } = useTranslation()
+  const setType = useAssistant((x) => x.setType)
+  const [editing, setEditing] = useState(false)
+  const open = editing && editable
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-4 px-4 py-2">
+      <dt className="flex shrink-0 flex-col items-start">
+        <span className="text-[13px] font-semibold text-card-foreground">{t('assist.review.type')}</span>
+        <SourceTag source="choice" />
+      </dt>
+      <dd className="flex min-w-0 flex-1 flex-col items-end text-right">
+        <span className="flex items-center gap-2">
+          <Value>{t(`assist.type.${type}`)}</Value>
+          {editable && !open && (
+            <EditLink label={t('assist.review.edit_type')} onClick={() => setEditing(true)}>
+              {t('tx.common.edit')}
+            </EditLink>
+          )}
+        </span>
+      </dd>
+      {open && (
+        <dd className="mt-2.5 basis-full">
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            value={type}
+            onValueChange={(v) => {
+              if (!v) return
+              setType(v as LoanType)
+              setEditing(false)
             }}
-            className="h-10 px-1 text-[13px]"
+            aria-label={t('assist.review.type')}
+            className="flex-wrap justify-start gap-1.5"
           >
-            {t('tx.common.cancel')}
+            {types.map((x) => (
+              <ToggleGroupItem key={x.id} value={x.id} className="rounded-full px-3 text-[12.5px]">
+                {t('assist.review.type_option', { type: t(`assist.type.${x.id}`), count: Math.max(...x.termsMonths) / 12 })}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <Button type="button" variant="link" onClick={() => setEditing(false)} className="mt-2 h-auto p-0 text-[13px] font-semibold">
+            {t('assist.review.done')}
           </Button>
-        </form>
+        </dd>
       )}
     </div>
   )
@@ -311,26 +373,24 @@ function TermRow({ months, terms, editable, was }: { months: number; terms: numb
   const [editing, setEditing] = useState(false)
   const open = editing && editable
   return (
-    <div className={cn('px-4 py-2', was && CHANGED)}>
-      <div className="flex items-start justify-between gap-x-4">
-        <dt className="flex shrink-0 flex-col items-start">
-          <span className="text-[13px] font-semibold text-card-foreground">{t('assist.review.term')}</span>
-          <SourceTag source="choice" />
-        </dt>
-        <dd className="flex min-w-0 flex-col items-end text-right">
-          <span className="flex items-center gap-2">
-            <Value>{t('assist.term', { count: months / 12 })}</Value>
-            {editable && !open && (
-              <EditLink label={t('assist.review.edit_term')} onClick={() => setEditing(true)}>
-                {t('tx.common.edit')}
-              </EditLink>
-            )}
-          </span>
-          {was && <Was>{was}</Was>}
-        </dd>
-      </div>
+    <div className={cn('flex flex-wrap items-start justify-between gap-x-4 px-4 py-2', was && CHANGED)}>
+      <dt className="flex shrink-0 flex-col items-start">
+        <span className="text-[13px] font-semibold text-card-foreground">{t('assist.review.term')}</span>
+        <SourceTag source="choice" />
+      </dt>
+      <dd className="flex min-w-0 flex-1 flex-col items-end text-right">
+        <span className="flex items-center gap-2">
+          <Value>{t('assist.term', { count: months / 12 })}</Value>
+          {editable && !open && (
+            <EditLink label={t('assist.review.edit_term')} onClick={() => setEditing(true)}>
+              {t('tx.common.edit')}
+            </EditLink>
+          )}
+        </span>
+        {was && <Was>{was}</Was>}
+      </dd>
       {open && (
-        <div className="mt-2.5">
+        <dd className="mt-2.5 basis-full">
           <ToggleGroup
             type="single"
             variant="outline"
@@ -350,14 +410,14 @@ function TermRow({ months, terms, editable, was }: { months: number; terms: numb
           <Button type="button" variant="link" onClick={() => setEditing(false)} className="mt-2 h-auto p-0 text-[13px] font-semibold">
             {t('assist.review.done')}
           </Button>
-        </div>
+        </dd>
       )}
     </div>
   )
 }
 
 /** A required step the plan adds (signature, spousal consent): shown, never skipped */
-function Step({ Icon, title, done, children }: { Icon: typeof FileSignature; title: string; done: boolean; children: ReactNode }) {
+export function Step({ Icon, title, done, children }: { Icon: typeof FileSignature; title: string; done: boolean; children: ReactNode }) {
   return (
     <div
       className={cn(

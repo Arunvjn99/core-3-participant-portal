@@ -1,11 +1,12 @@
 import type { PayrollFrequency } from '@/features/profile/profileData'
-import { HARDSHIP_REASONS, LOAN_RULES, LOAN_TERM_CHOICES, WITHDRAWAL_RULES, type HardshipReason, type WithdrawalKind } from '@/features/transactions/tx/txData'
+import { HARDSHIP_REASONS, LOAN_RULES, WITHDRAWAL_RULES, type HardshipReason, type WithdrawalKind } from '@/features/transactions/tx/txData'
 import type { Scenario } from '../scenarios'
+import { LOAN_PLAN, termsFor, type FeeId, type LoanType } from './loanPlan'
 
 /**
  * The fictional plan record service. It answers only what a loan or withdrawal request needs, from the participant's
- * record and the sample plan rules, and it never decides anything: no amounts, no terms, no approvals.
- * The rules are the same ones the manual loan and withdrawal flows use (txData), so both paths show the same numbers.
+ * record and the plan's rules, and it never decides anything: no amounts, no types, no terms, no approvals.
+ * Loans follow the fictional 401(k) plan in loanPlan; withdrawals follow the same rules as the manual withdrawal flow.
  */
 
 /** What the portal already holds about the signed-in participant. Fictional. */
@@ -15,6 +16,8 @@ export interface ParticipantRecord {
   /** Verified pay schedule from the profile; undefined when missing */
   payFrequency?: PayrollFrequency
   age: number
+  /** Plan balance, and the part of it that is vested */
+  balance: number
   vested: number
   /** Already worked out by the plan: the lesser of half the vested balance and $50,000, less what is owed */
   loanLimit: number
@@ -22,6 +25,8 @@ export interface ParticipantRecord {
   openLoans: number
   outstanding: number
   payout: { bankName: string; last4: string }
+  /** The mailing address on file, in one line, for a check */
+  address?: string
   /** Most that can be taken out under each withdrawal type, before the plan's rules are applied */
   withdrawalMax: Record<Exclude<WithdrawalKind, 'separation'>, number>
 }
@@ -29,9 +34,23 @@ export interface ParticipantRecord {
 /** Records that need the participant's permission before they are read */
 export type Permission = 'hr_marital_status'
 
-export type DisclosureId = 'fixed_rate' | 'payroll' | 'leave_job' | 'interest_back' | 'not_approved'
+export type DisclosureId = 'fixed_rate' | 'payroll' | 'paystubs' | 'missed' | 'leave_job' | 'not_approved'
 
-export type LoanCheckId = 'offered' | 'limit' | 'existing' | 'terms' | 'pay_schedule' | 'documents'
+export type LoanCheckId = 'offered' | 'limit' | 'existing' | 'terms' | 'pay_schedule' | 'payout' | 'documents'
+
+/** The order the assistant checks things in, and the order the chat lists them */
+export const LOAN_CHECKS: LoanCheckId[] = ['offered', 'limit', 'existing', 'terms', 'pay_schedule', 'payout', 'documents']
+
+export interface LoanTypeTerms {
+  id: LoanType
+  /** Whole-year terms this type allows, in months */
+  termsMonths: number[]
+}
+
+export interface PlanFee {
+  id: FeeId
+  amount: number
+}
 
 export interface LoanLookup {
   ok: true
@@ -42,15 +61,17 @@ export interface LoanLookup {
   openLoans: number
   maxLoans: number
   outstanding: number
-  termsMonths: number[]
+  /** The loan types the plan offers, in its order, and the terms each allows */
+  types: LoanTypeTerms[]
   ratePct: number
-  originationFee: number
+  fees: PlanFee[]
+  processingDays: number
   payFrequency: PayrollFrequency
   payout: { bankName: string; last4: string }
   disclosures: DisclosureId[]
   signatureRequired: boolean
   spousalConsentRequired: boolean
-  /** What was looked up, in order, for the lookup card */
+  /** What was looked up, in order, for the checks card */
   checks: LoanCheckId[]
 }
 
@@ -60,17 +81,26 @@ export type LoanStop =
   | { ok: false; reason: 'missing'; field: 'pay_frequency' }
   | { ok: false; reason: 'not_available'; why: 'max_loans' | 'too_little'; openLoans: number; maxLoans: number; outstanding: number }
 
-/** Loans in the sample plan: rate, fees and terms. Lookups read from here, never the chat. */
-export const SAMPLE_LOAN_PLAN = {
+/** Loans in the plan: types, rate, fees and documents. Lookups read from here, never the chat. */
+export const PLAN_LOANS = {
   offered: true,
-  minAmount: LOAN_RULES.minAmount,
-  step: LOAN_RULES.step,
+  name: LOAN_PLAN.name,
+  id: LOAN_PLAN.id,
+  minAmount: LOAN_PLAN.minAmount,
+  step: 1,
   maxLoans: LOAN_RULES.maxLoans,
-  ratePct: LOAN_RULES.ratePct,
-  originationFee: LOAN_RULES.originationFee,
-  termsMonths: LOAN_TERM_CHOICES.general,
-  disclosures: ['fixed_rate', 'payroll', 'leave_job', 'interest_back', 'not_approved'] as DisclosureId[],
+  ratePct: LOAN_PLAN.ratePct,
+  types: LOAN_PLAN.types.map((t): LoanTypeTerms => ({ id: t.id, termsMonths: termsFor(t.maxMonths) })),
+  fees: LOAN_PLAN.fees.map((f): PlanFee => ({ ...f })),
+  processingDays: LOAN_PLAN.processingDays,
+  disclosures: ['fixed_rate', 'payroll', 'paystubs', 'missed', 'leave_job', 'not_approved'] as DisclosureId[],
 } as const
+
+/** The fees on a loan, added together */
+export const feesTotal = (fees: readonly PlanFee[]) => fees.reduce((n, f) => n + f.amount, 0)
+
+/** The terms a loan type allows; none until a type is chosen */
+export const termsOf = (L: Pick<LoanLookup, 'types'>, type: LoanType | undefined) => L.types.find((t) => t.id === type)?.termsMonths ?? []
 
 /** Records the plan needs before it can quote, given the scenario's rules */
 export function permissionsNeeded(scenario: Scenario): Permission[] {
@@ -79,8 +109,11 @@ export function permissionsNeeded(scenario: Scenario): Permission[] {
 
 /** The plan's loan rate right now. In the changed-quote demo a rate update lands after the first review. */
 export function currentLoanRate(scenario: Scenario, phase: 'lookup' | 'confirm'): number {
-  return phase === 'confirm' && scenario.rateUpdatePct !== undefined ? scenario.rateUpdatePct : SAMPLE_LOAN_PLAN.ratePct
+  return phase === 'confirm' && scenario.rateUpdatePct !== undefined ? scenario.rateUpdatePct : PLAN_LOANS.ratePct
 }
+
+const copyTypes = () => PLAN_LOANS.types.map((t) => ({ id: t.id, termsMonths: [...t.termsMonths] }))
+const copyFees = () => PLAN_LOANS.fees.map((f) => ({ ...f }))
 
 /**
  * Everything a loan request needs, read once. Stops (does not guess) when a record that needs permission has not been
@@ -93,36 +126,88 @@ export function lookupLoan(record: ParticipantRecord, scenario: Scenario, grante
   const payroll = scenario.payrollFrequency ?? record.payFrequency
   if (payroll !== record.payFrequency) return { ok: false, reason: 'conflict', field: 'pay_frequency', profile: record.payFrequency, payroll }
 
-  const tooMany = record.openLoans >= SAMPLE_LOAN_PLAN.maxLoans
-  if (!SAMPLE_LOAN_PLAN.offered || tooMany || record.loanAvailable < SAMPLE_LOAN_PLAN.minAmount)
+  const tooMany = record.openLoans >= PLAN_LOANS.maxLoans
+  if (!PLAN_LOANS.offered || tooMany || record.loanAvailable < PLAN_LOANS.minAmount)
     return {
       ok: false,
       reason: 'not_available',
       why: tooMany ? 'max_loans' : 'too_little',
       openLoans: record.openLoans,
-      maxLoans: SAMPLE_LOAN_PLAN.maxLoans,
+      maxLoans: PLAN_LOANS.maxLoans,
       outstanding: record.outstanding,
     }
 
   const married = granted.includes('hr_marital_status') && scenario.hrMaritalStatus === 'married'
   return {
     ok: true,
-    minAmount: SAMPLE_LOAN_PLAN.minAmount,
+    minAmount: PLAN_LOANS.minAmount,
     maxAmount: record.loanAvailable,
     limit: record.loanLimit,
-    step: SAMPLE_LOAN_PLAN.step,
+    step: PLAN_LOANS.step,
     openLoans: record.openLoans,
-    maxLoans: SAMPLE_LOAN_PLAN.maxLoans,
+    maxLoans: PLAN_LOANS.maxLoans,
     outstanding: record.outstanding,
-    termsMonths: [...SAMPLE_LOAN_PLAN.termsMonths],
+    types: copyTypes(),
     ratePct: currentLoanRate(scenario, 'lookup'),
-    originationFee: SAMPLE_LOAN_PLAN.originationFee,
+    fees: copyFees(),
+    processingDays: PLAN_LOANS.processingDays,
     payFrequency: record.payFrequency,
     payout: record.payout,
-    disclosures: [...SAMPLE_LOAN_PLAN.disclosures],
+    disclosures: [...PLAN_LOANS.disclosures],
     signatureRequired: scenario.signatureRequired,
     spousalConsentRequired: scenario.spousalConsentRule && married,
-    checks: ['offered', 'limit', 'existing', 'terms', 'pay_schedule', 'documents'],
+    checks: [...LOAN_CHECKS],
+  }
+}
+
+/**
+ * What each check found, for the chat to show beside it: the plan's rules and the details on file, read once when
+ * the checks start. Shown as found; nothing here is a choice or a suggestion.
+ */
+export interface LoanFacts {
+  planName: string
+  planId: string
+  balance: number
+  vested: number
+  available: number
+  limit: number
+  outstanding: number
+  openLoans: number
+  maxLoans: number
+  minAmount: number
+  types: LoanTypeTerms[]
+  ratePct: number
+  fees: PlanFee[]
+  processingDays: number
+  /** The pay schedule in the profile, and in payroll when payroll says something else */
+  payFrequency?: PayrollFrequency
+  payrollFrequency?: PayrollFrequency
+  payout: { bankName: string; last4: string }
+  signatureRequired: boolean
+  spousalConsentRule: boolean
+}
+
+export function loanFacts(record: ParticipantRecord, scenario: Scenario): LoanFacts {
+  return {
+    planName: PLAN_LOANS.name,
+    planId: PLAN_LOANS.id,
+    balance: record.balance,
+    vested: record.vested,
+    available: record.loanAvailable,
+    limit: record.loanLimit,
+    outstanding: record.outstanding,
+    openLoans: record.openLoans,
+    maxLoans: PLAN_LOANS.maxLoans,
+    minAmount: PLAN_LOANS.minAmount,
+    types: copyTypes(),
+    ratePct: currentLoanRate(scenario, 'lookup'),
+    fees: copyFees(),
+    processingDays: PLAN_LOANS.processingDays,
+    payFrequency: record.payFrequency,
+    payrollFrequency: scenario.payrollFrequency ?? record.payFrequency,
+    payout: record.payout,
+    signatureRequired: scenario.signatureRequired,
+    spousalConsentRule: scenario.spousalConsentRule,
   }
 }
 

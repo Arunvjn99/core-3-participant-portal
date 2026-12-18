@@ -18,6 +18,10 @@ const TONES = {
   green: 'bg-[radial-gradient(80%_120%_at_100%_100%,#EFFAF2_0%,rgba(239,250,242,0)_50%),linear-gradient(#FFFFFF,#FFFFFF)] ring-1 ring-slate-200/70 dark:bg-[radial-gradient(80%_120%_at_100%_100%,rgba(18,63,70,0.45)_0%,rgba(18,63,70,0)_50%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10',
   /** The "Learn more about the plan" green and amber wash */
   warm: 'bg-[radial-gradient(70%_120%_at_0%_0%,#F1FAF5_0%,rgba(241,250,245,0)_50%),radial-gradient(60%_120%_at_100%_0%,#FFF3DC_0%,rgba(255,243,220,0)_60%),linear-gradient(#F8F9FE,#F8F9FE)] ring-1 ring-slate-200/70 dark:bg-[radial-gradient(70%_120%_at_0%_0%,rgba(16,185,129,0.07)_0%,rgba(16,185,129,0)_50%),radial-gradient(60%_120%_at_100%_0%,rgba(245,158,11,0.14)_0%,rgba(245,158,11,0)_60%),linear-gradient(#0B1436,#0B1436)] dark:ring-white/10',
+  /** Loans and Withdrawals' Loan card: a faint periwinkle corner on the card's own surface */
+  loan: 'bg-[radial-gradient(75%_110%_at_100%_0%,#ECEFFF_0%,rgba(236,239,255,0)_62%),linear-gradient(var(--surface-card),var(--surface-card))] ring-1 ring-slate-200/70 dark:bg-[radial-gradient(75%_110%_at_100%_0%,rgba(99,102,241,0.16)_0%,rgba(99,102,241,0)_62%),linear-gradient(var(--surface-card),var(--surface-card))] dark:ring-white/10',
+  /** Its Withdrawal card: the same corner in a faint sky blue */
+  withdrawal: 'bg-[radial-gradient(75%_110%_at_100%_0%,#E6F4FB_0%,rgba(230,244,251,0)_62%),linear-gradient(var(--surface-card),var(--surface-card))] ring-1 ring-slate-200/70 dark:bg-[radial-gradient(75%_110%_at_100%_0%,rgba(56,189,248,0.13)_0%,rgba(56,189,248,0)_62%),linear-gradient(var(--surface-card),var(--surface-card))] dark:ring-white/10',
 } as const
 
 export type CenterTone = keyof typeof TONES

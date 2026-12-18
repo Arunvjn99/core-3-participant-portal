@@ -1,5 +1,5 @@
 import { useElectionsStore } from '@/features/plan/electionsStore'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, type MouseEvent as ReactMouseEvent } from 'react'
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import {
@@ -69,6 +69,14 @@ function isNavActive(href: string, pathname: string): boolean {
   if (href === LOANS_HREF) return pathname.startsWith(LOANS_HREF) || isLoanFlow(pathname)
   if (href === '/transactions') return pathname.startsWith(href) && !isLoanFlow(pathname)
   return pathname.startsWith(href)
+}
+
+/**
+ * A mouse click on a header link or the theme switch lets go of focus straight after, so the browser draws no blue
+ * outline round it. Keyboard presses (detail 0) keep focus, so keyboard users still see where they are.
+ */
+const dropMouseFocus = (e: ReactMouseEvent<HTMLElement>) => {
+  if (e.detail > 0) e.currentTarget.blur()
 }
 
 export function AppShell() {
@@ -222,7 +230,7 @@ export function AppShell() {
           <div className="flex h-14 items-center justify-between gap-2 xl:gap-4">
             <div className="flex min-w-0 shrink-0 items-center gap-2.5">
               {/* Placeholder logo until the real brand mark is supplied */}
-              <Link to={user ? navItems[0].href : ROUTES.LOGIN} aria-label={t(navItems[0].labelKey)} className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <Link to={user ? navItems[0].href : ROUTES.LOGIN} aria-label={t(navItems[0].labelKey)} onClick={dropMouseFocus} className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 <CoreLogo className="h-8 w-auto" />
               </Link>
             </div>
@@ -236,8 +244,9 @@ export function AppShell() {
                   <Link
                     key={item.href}
                     to={item.href}
+                    onClick={dropMouseFocus}
                     data-brand-nav-active={active ? '' : undefined}
-                    className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[13px] font-semibold transition-all xl:px-2.5 xl:text-sm ${
+                    className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[13px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:px-2.5 xl:text-sm ${
                       active
                         ? ''
                         : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary dark:hover:text-text-primary'
@@ -269,7 +278,10 @@ export function AppShell() {
               </LegalHrefLink>
               <button
                 type="button"
-                onClick={toggleTheme}
+                onClick={(e) => {
+                  dropMouseFocus(e)
+                  toggleTheme()
+                }}
                 className="hidden group h-9 w-9 items-center justify-center rounded-lg text-text-muted transition-[color,background-color,transform] duration-200 hover:bg-surface-elevated hover:text-primary active:scale-90 motion-reduce:active:scale-100 dark:hover:text-blue-300 sm:flex"
                 aria-label={t('nav.toggle_theme')}
               >
@@ -369,7 +381,7 @@ export function AppShell() {
                     setLangMenuOpen(false)
                     setNotificationsOpen(false)
                   }}
-                  className="group flex items-center gap-1 rounded-lg border-2 border-transparent bg-surface-card py-1 pl-1 pr-1.5 transition-[border-color,background-color] duration-150 hover:bg-surface-elevated active:border-[color:var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)]/35 focus-visible:ring-offset-2"
+                  className="group flex items-center gap-1 rounded-lg border-2 border-transparent bg-surface-card py-1 pl-1 pr-1.5 transition-colors duration-150 hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)]/35 focus-visible:ring-offset-2"
                   aria-expanded={userMenuOpen}
                   aria-haspopup="menu"
                   aria-label={t('nav.user_menu')}
@@ -483,7 +495,10 @@ export function AppShell() {
                   <Link
                     key={item.href}
                     to={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={(e) => {
+                      dropMouseFocus(e)
+                      setMobileMenuOpen(false)
+                    }}
                     data-brand-nav-active={active ? '' : undefined}
                     className={`flex items-center gap-3 rounded-xl px-3 py-3 transition-all ${
                       active ? 'font-semibold' : 'text-text-primary hover:bg-surface-elevated'

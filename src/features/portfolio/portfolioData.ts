@@ -113,14 +113,14 @@ export function allocationForSource(e: InvestmentElection, source: SourceId): Al
 }
 
 /**
- * Markets have moved since the money was invested: stocks are up and bonds and real estate down, so holdings sit a few
+ * Markets have moved since the money was invested: stocks are up and bonds and the real estate fund down, so holdings sit a few
  * points off the election (what a rebalance puts back). Applied here so every page shows the same fund values.
  */
 const MARKET_MOVE: Partial<Record<PlanFund['assetClass'], number>> = {
   'U.S. Equity': 1.14,
   'International Equity': 1.1,
   'Taxable Bond': 0.92,
-  'Real Estate': 0.9,
+  'Sector Equity': 0.9,
 }
 
 export function holdingsFor(balance: number, allocation: Allocation): Holding[] {

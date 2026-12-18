@@ -6,9 +6,10 @@ import { cn } from '@/lib/cn'
 import { HEADING, PAGE_BANNER, PAGE_BANNER_PAD, PAGE_BANNER_TITLE, TEXT_LINK } from '@/features/enrollment/enrollmentUi'
 import { useElectionsStore } from '@/features/plan/electionsStore'
 import { allPlanHoldings, byAssetClass } from '@/features/portfolio/portfolioData'
+import { EYEBROW } from '../invStyles'
 import { useAccounts } from '@/features/portfolio/usePlanAccount'
 
-const CLASS_KEY: Record<string, string> = { 'U.S. Equity': 'us_equity', 'Taxable Bond': 'taxable_bond', 'International Equity': 'intl_equity', 'Real Estate': 'real_estate' }
+const CLASS_KEY: Record<string, string> = { 'U.S. Equity': 'us_equity', 'Taxable Bond': 'taxable_bond', 'International Equity': 'intl_equity', 'Sector Equity': 'sector_equity' }
 
 /** A box in the picture's own pixels */
 type Box = { x: number; y: number; w: number; h: number }
@@ -69,18 +70,19 @@ const LIGHT: PieArt = {
 }
 
 /**
- * Dark: the user's night version, the slices glowing on a violet ground. Its picture was extended a little above and
- * below so the pie sits in the card at the same size and place as the light one.
+ * Dark: the user's night version, the slices glowing on a violet ground. Its frames are the light frames carried onto
+ * it (lined up on the pie), so the pie stays put when the theme changes; the picture was extended a little above and
+ * below to fill them.
  */
 const DARK: PieArt = {
   id: 'dark',
   base: '/media/investments-hero-dark-base.webp',
   w: 1936,
-  h: 560,
+  h: 563,
   pie: { x: 1249, y: 78, w: 594, h: 395 },
   gaps: { src: '/media/investments-hero-dark-gaps.webp', x: 1418, y: 91, w: 403, h: 381 },
-  frames: { wide: { x: 1089, y: 0, w: 847, h: 560 }, stack: { x: 1234, y: 60, w: 624, h: 431 } },
-  wideAspect: 'aspect-[847/560]',
+  frames: { wide: { x: 1076.3, y: 0.3, w: 849.2, h: 561.5 }, stack: { x: 1237, y: 61.8, w: 617, h: 426.6 } },
+  wideAspect: 'aspect-[856/566]',
   slices: {
     peach: {
       src: '/media/investments-hero-dark-peach.webp',
@@ -110,7 +112,7 @@ const OUT: Record<ArtSlice, [number, number]> = { peach: [0.55, -0.84], yellow: 
 const PAINT_ORDER = Object.keys(OUT) as ArtSlice[]
 
 /** Which slice of the picture stands for each class, and the key's dot in that slice's colour */
-const SLICE_OF: Record<string, ArtSlice> = { 'U.S. Equity': 'pink', 'Taxable Bond': 'yellow', 'International Equity': 'peach', 'Real Estate': 'blue' }
+const SLICE_OF: Record<string, ArtSlice> = { 'U.S. Equity': 'pink', 'Taxable Bond': 'yellow', 'International Equity': 'peach', 'Sector Equity': 'blue' }
 const DOT: Record<ArtSlice, string> = { pink: '#FD7D89', yellow: '#FDB229', peach: '#FB9E66', blue: '#81BDFD' }
 /** For a class the picture has no slice for */
 const SPARE_DOTS = ['#A978F9', '#94A3B8']
@@ -239,7 +241,7 @@ function HeroPie({
  * The figures come from the same holdings as Asset Class Performance and the Investments table below; the picture is
  * an illustration, and the key carries the real shares.
  */
-export default function PortfolioHero({ updated, snapshot }: { updated: string; snapshot?: ReactNode }) {
+export default function PortfolioHero({ snapshot }: { snapshot?: ReactNode }) {
   const { t } = useTranslation()
   const election = useElectionsStore((s) => s.investment)
   // Every plan's funds, so the shares are the same money as the Total Balance beside them
@@ -304,14 +306,19 @@ export default function PortfolioHero({ updated, snapshot }: { updated: string; 
           />
         ))}
         {/* The balance right under the title; its details open in a tooltip */}
-        {snapshot && <div className="mt-1.5">{snapshot}</div>}
-        <p className="mt-1 max-w-[420px] text-[14px] leading-snug text-slate-700 sm:text-[15px] dark:text-[#C6C9E2] xl:max-w-none">
-          {t('investments.hero.line', { classes: rows.length, funds })}
+        {snapshot && <div className="mt-3">{snapshot}</div>}
+
+        {/* The mix: a small label with its counts, then the key */}
+        <p className={cn(EYEBROW, 'clear-both mt-5 flex-wrap gap-x-2')}>
+          {t('investments.hero.mix_title')}
+          <span className="font-medium normal-case tracking-normal text-slate-600 dark:text-[#A9ACCB]">
+            {`${t('investments.hero.mix_classes', { count: rows.length })} · ${t('investments.hero.mix_funds', { count: funds })}`}
+          </span>
         </p>
 
         {/* The key: each class's share, also what a screen reader reads for the pie. From 1180px two columns read down,
             with a rule between them */}
-        <div className="relative clear-both mt-3 sm:max-w-[540px]">
+        <div className="relative clear-both mt-1.5 sm:max-w-[540px]">
           <ul
             className="grid sm:grid-flow-col sm:grid-cols-[minmax(0,1fr)_minmax(0,1.18fr)] sm:gap-x-[38px] sm:[grid-template-rows:repeat(var(--rows),auto)]"
             style={{ '--rows': perColumn } as CSSProperties}
@@ -327,8 +334,8 @@ export default function PortfolioHero({ updated, snapshot }: { updated: string; 
                 )}
               >
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: r.dot }} aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-[14px] text-slate-700 sm:text-[15px] dark:text-[#D3D6EC]">{label(r.name)}</span>
-                <span className={cn('text-[14px] font-bold tabular-nums sm:text-[15px]', HEADING)}>{`${r.pct}%`}</span>
+                <span className="min-w-0 flex-1 truncate text-[14px] text-slate-700 dark:text-[#D3D6EC]">{label(r.name)}</span>
+                <span className={cn('text-[14px] font-semibold tabular-nums', HEADING)}>{`${r.pct}%`}</span>
               </li>
             ))}
           </ul>
@@ -338,12 +345,10 @@ export default function PortfolioHero({ updated, snapshot }: { updated: string; 
         {/* The links and when the figures are from, with a rule between the ones that share a line. Each item carries
             its rule on its left, and the row is shifted left and clipped, so the rule of an item that starts a line is
             cut off rather than left hanging */}
-        <div className="-mx-1 mt-2 overflow-hidden px-1 py-0.5">
+        <div className="-mx-1 mt-3 overflow-hidden px-1 py-0.5">
           <div className="-ml-[17px] flex flex-wrap items-center gap-y-1.5">
             {[
               <Link key="summary" to="/account-summary" className={cn(TEXT_LINK, 'text-[14px]')}>{t('portfolio.view_summary')}</Link>,
-              <Link key="fees" to="/fees" className={cn(TEXT_LINK, 'text-[14px]')}>{t('fees.view_report')}</Link>,
-              <span key="updated" className="text-[13px] text-slate-500 sm:text-[14px] dark:text-[#B0B3D0]">{updated}</span>,
             ].map((item) => (
               <span key={item.key} className="relative flex items-center pl-[17px] pr-4 before:absolute before:left-0 before:top-1/2 before:h-4 before:w-px before:-translate-y-1/2 before:bg-[#DCDDF0] dark:before:bg-white/15">
                 {item}

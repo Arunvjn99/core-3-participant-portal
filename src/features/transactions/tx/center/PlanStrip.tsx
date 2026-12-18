@@ -43,6 +43,8 @@ type BannerArt = {
   w: number
   h: number
   stack: Box
+  /** The part shown from desktop up, 2:1. Left out: the right of the picture at its full height */
+  wide?: Box
   /** The float's shape below desktop: the stack box's width over its height, spelled out for Tailwind */
   stackAspect: string
   coin: Box & { src: string }
@@ -79,13 +81,18 @@ const LW_ART: BannerArt = {
   ],
 }
 
-/** Transaction Center in dark mode: the user's night version, the green stack glowing on deep green */
+/**
+ * Transaction Center in dark mode: the user's night version, the green stack glowing on deep green. Its frames are the
+ * light picture's frames carried onto it (lined up on the coin and the stack), so the art stays put when the theme
+ * changes. The picture was widened a little on the right and below to fill them.
+ */
 const TX_ART_DARK: BannerArt = {
   base: '/media/banner-transactions-dark-base.webp',
-  w: 1934,
-  h: 522,
-  stack: { x: 1400, y: 20, w: 510, h: 490 },
-  stackAspect: 'aspect-[510/490]',
+  w: 1961,
+  h: 528,
+  wide: { x: 926.3, y: 9.6, w: 1033, h: 516.5 },
+  stack: { x: 1398.7, y: 28.8, w: 518.4, h: 497.3 },
+  stackAspect: 'aspect-[540/518]',
   coin: { src: '/media/banner-transactions-dark-coin.webp', x: 1639, y: 51, w: 133, h: 131 },
   sparkles: [
     { x: 1628, y: 70, r: 10, n: 1 },
@@ -94,17 +101,22 @@ const TX_ART_DARK: BannerArt = {
   ],
 }
 
-/** Loans and Withdrawals in dark mode: the steps glowing violet on navy, the coin's own shine marks in the picture */
+/**
+ * Loans and Withdrawals in dark mode: the steps glowing violet on navy, the coin's own shine marks in the picture. Its
+ * frames are the light picture's frames carried onto it (lined up on the steps and the coin), so the art stays put when
+ * the theme changes. The picture was extended a little above, below and on the right to fill them.
+ */
 const LW_ART_DARK: BannerArt = {
   base: '/media/banner-loans-dark-base.webp',
-  w: 1932,
-  h: 448,
-  stack: { x: 1425, y: 18, w: 483, h: 430 },
-  stackAspect: 'aspect-[483/430]',
-  coin: { src: '/media/banner-loans-dark-coin.webp', x: 1695, y: 57, w: 140, h: 143 },
+  w: 1936,
+  h: 464,
+  wide: { x: 1011, y: 1.2, w: 923.6, h: 461.8 },
+  stack: { x: 1425.1, y: 35.3, w: 477.1, h: 427.7 },
+  stackAspect: 'aspect-[560/502]',
+  coin: { src: '/media/banner-loans-dark-coin.webp', x: 1695, y: 68, w: 140, h: 143 },
   sparkles: [
-    { x: 1681, y: 88, r: 10, n: 1 },
-    { x: 1845, y: 121, r: 7, n: 2 },
+    { x: 1681, y: 99, r: 10, n: 1 },
+    { x: 1845, y: 132, r: 7, n: 2 },
   ],
 }
 
@@ -128,9 +140,10 @@ const place = (frame: Box, b: Box): CSSProperties => ({
  */
 function BannerPicture({ art, view, className }: { art: BannerArt; view: 'wide' | 'stack'; className?: string }) {
   const wide = view === 'wide'
-  const frame: Box = wide ? { x: art.w - art.h * 2, y: 0, w: art.h * 2, h: art.h } : art.stack
+  const frame: Box = wide ? (art.wide ?? { x: art.w - art.h * 2, y: 0, w: art.h * 2, h: art.h }) : art.stack
+  // The picture fades in from the frame's left edge over a little more than half the frame's height
   const fade = wide
-    ? `linear-gradient(90deg, transparent ${(frame.x / art.w) * 100}%, #000 ${((frame.x + 300) / art.w) * 100}%)`
+    ? `linear-gradient(90deg, transparent ${(frame.x / art.w) * 100}%, #000 ${((frame.x + frame.h * 0.555) / art.w) * 100}%)`
     : undefined
   const coinMask = `url(${art.coin.src})`
   return (
@@ -216,7 +229,20 @@ const THEMES = {
  * its plain left side; below that the picture's art alone sits in the top right corner and the title wraps around it.
  * Flat: a 1px ring and a white inner rim for the glass edge, no drop shadow.
  */
-function CenterBanner({ theme, titleId, title, subtitle }: { theme: keyof typeof THEMES; titleId: string; title: string; subtitle: string }) {
+function CenterBanner({
+  theme,
+  titleId,
+  title,
+  subtitle,
+  showLoans = true,
+}: {
+  theme: keyof typeof THEMES
+  titleId: string
+  title: string
+  subtitle: string
+  /** The loan balance line under the figures; the Transaction Center leaves it to Loans and Withdrawals */
+  showLoans?: boolean
+}) {
   const { t } = useTranslation()
   const { loans, owed, monthly, plan, vestedPct } = useCenterFigures()
   const th = THEMES[theme]
@@ -254,7 +280,7 @@ function CenterBanner({ theme, titleId, title, subtitle }: { theme: keyof typeof
         <p className={cn('mt-1 text-pretty text-[15px] leading-snug', th.label)}>{subtitle}</p>
 
         {/* What you have: the plan and what is vested, side by side from tablet up */}
-        <dl className={cn('clear-both mt-3.5 grid divide-y border-y py-3.5 sm:grid-cols-2 sm:divide-x sm:divide-y-0', th.rule, th.divide)}>
+        <dl className={cn('clear-both mt-3.5 grid divide-y py-3.5 sm:grid-cols-2 sm:divide-x sm:divide-y-0', showLoans ? 'border-y' : 'border-t pb-0', th.rule, th.divide)}>
           {items.map((it) => (
             <div key={it.label} className="min-w-0 py-2 first:pt-0 last:pb-0 sm:px-6 sm:py-0 sm:first:pl-0 sm:last:pr-0 lg:first:pl-1 xl:px-8">
               <dt className={cn('text-[14px] font-semibold', th.label)}>{it.label}</dt>
@@ -265,6 +291,7 @@ function CenterBanner({ theme, titleId, title, subtitle }: { theme: keyof typeof
         </dl>
 
         {/* What you owe: one line with the coins, the label, the amount and what it costs a month */}
+        {showLoans && (
         <dl className="mt-2.5 flex items-center gap-4 lg:pl-1">
           {/* In dark mode the coins sit on a small tile of the banner's colour, as in the night versions */}
           <span aria-hidden className={cn('flex shrink-0 items-center border-r pr-4', th.rule)}>
@@ -280,6 +307,7 @@ function CenterBanner({ theme, titleId, title, subtitle }: { theme: keyof typeof
             </dd>
           </div>
         </dl>
+        )}
       </div>
     </section>
   )
@@ -288,7 +316,7 @@ function CenterBanner({ theme, titleId, title, subtitle }: { theme: keyof typeof
 /** The Transaction Center's banner: grey-green glass and the green coin stack */
 export function TransactionBanner() {
   const { t } = useTranslation()
-  return <CenterBanner theme="green" titleId="tx-center-title" title={t('tx.center.title')} subtitle={t('tx.center.subtitle')} />
+  return <CenterBanner theme="green" titleId="tx-center-title" title={t('tx.center.title')} subtitle={t('tx.center.subtitle')} showLoans={false} />
 }
 
 /** The Loans and Withdrawals banner: lavender glass and the coin on three white steps */

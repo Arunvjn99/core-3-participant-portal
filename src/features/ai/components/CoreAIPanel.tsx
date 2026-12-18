@@ -44,7 +44,7 @@ import { Input } from '@/components/ui/input'
 import { useTranslation } from 'react-i18next'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useAssistant } from '@/features/loan-assistant/assistantStore'
-import { TaskTitle, TaskTranscript } from '@/features/loan-assistant/components/TaskChat'
+import { TaskAvatar, TaskTitle, TaskTranscript } from '@/features/loan-assistant/components/TaskChat'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { handleLocalAI } from '../services/handleLocalAI'
 import { callLLM, detectFollowUpSuggestions } from '../services/llmService'
@@ -1208,10 +1208,14 @@ export function CoreAIPanel() {
                   {/* Header: compact for a task conversation */}
                   <div className={cn('flex shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/40', taskMode ? 'px-4 py-2.5' : 'px-5 py-4')}>
                     <div className="flex min-w-0 items-center gap-3">
+                      {taskMode ? (
+                        <TaskAvatar />
+                      ) : (
                       <div className="relative shrink-0">
                         <CoreAIAvatar size="md" />
                         <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-400" />
                       </div>
+                      )}
                       {taskMode ? <TaskTitle /> : (
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -1242,7 +1246,7 @@ export function CoreAIPanel() {
 
                   {/* Messages: one scrolling transcript */}
                   {taskMode ? (
-                  <div data-chat-scroll className="min-h-0 flex-1 overflow-y-auto p-4"
+                  <div data-chat-scroll className="min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(70%_45%_at_0%_0%,rgba(167,243,208,0.35)_0%,rgba(167,243,208,0)_70%),radial-gradient(70%_50%_at_100%_100%,rgba(191,219,254,0.45)_0%,rgba(191,219,254,0)_70%),linear-gradient(180deg,#FBFDFF_0%,#F3F8FF_100%)] p-4 dark:bg-none"
                     style={{ scrollbarWidth: 'thin', scrollbarColor: t.scrollbar }}>
                     <TaskTranscript onNavigate={leaveTo} />
                   </div>
