@@ -396,34 +396,36 @@ export function PreEnrollmentDashboard() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease }}
             aria-labelledby="pre-dashboard-title"
-            className="relative isolate flex flex-col overflow-hidden rounded-[24px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),linear-gradient(#FFFFFF,#FFFFFF)] ring-1 ring-slate-200/70 lg:aspect-[1937/577] lg:flex-row lg:items-center dark:bg-[linear-gradient(180deg,#111A36_0%,#0F172F_100%)] dark:ring-[#8FA8F0]/20 lg:dark:bg-[#0F172F]"
+            className="relative isolate flex flex-col overflow-hidden rounded-[24px] bg-[radial-gradient(90%_120%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_60%),linear-gradient(#FFFFFF,#FFFFFF)] ring-1 ring-slate-200/70 lg:aspect-[1940/584] lg:flex-row lg:items-center dark:bg-[linear-gradient(180deg,#111A36_0%,#0F172F_100%)] dark:ring-[#8FA8F0]/20 lg:dark:bg-[#0F172F]"
           >
-            {/* The scene, cut from the mockup with its text painted out. White with the sky wash covers its left side under
-                the copy and fades out before the tile. Until there's a night version of this scene, dark mode dims it and
-                lays navy under the copy. */}
+            {/* The scene, cut from the user's day and night mockups with their text painted out, the night one lined up on
+                the day one so the tile, coins and sun stay put when the theme changes. Both show as drawn, with no wash
+                over them: the day scene's soft sky and the night scene's navy sit under the copy, as in the mockups. */}
             <img
-              src="/media/banner-beach.webp"
+              src="/media/banner-beach-day.webp"
               alt=""
               aria-hidden
               draggable={false}
               className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full select-none object-cover object-right lg:block dark:lg:hidden"
             />
             <img
-              src="/media/banner-beach.webp"
+              src="/media/banner-beach-dark.webp"
               alt=""
               aria-hidden
               draggable={false}
-              className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full select-none object-cover object-right [filter:brightness(0.62)_saturate(1.7)_contrast(1.15)] dark:lg:block"
+              className="pointer-events-none absolute inset-0 -z-10 hidden h-full w-full select-none object-cover object-right dark:lg:block"
             />
-            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden bg-[linear-gradient(90deg,#0F172F_0%,#0F172F_40%,rgba(15,23,47,0.72)_53%,rgba(15,23,47,0.25)_61%,rgba(15,23,47,0)_67%)] dark:lg:block" />
-            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden bg-[radial-gradient(58%_125%_at_0%_0%,#D9F3FF_0%,rgba(217,243,255,0)_62%),linear-gradient(90deg,#FFFFFF_0%,#FFFFFF_36%,rgba(255,255,255,0.75)_47%,rgba(255,255,255,0)_62%)] lg:block dark:lg:hidden" />
+            {/* 1024 to 1279px only, where the scene reaches the links: a soft wash under the copy keeps it readable. From
+                1280px up the copy clears the scene, so both pictures show as drawn */}
+            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden bg-[linear-gradient(90deg,rgba(255,255,255,0.9)_0%,rgba(255,255,255,0.85)_42%,rgba(255,255,255,0)_60%)] lg:block xl:hidden dark:lg:hidden" />
+            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden bg-[linear-gradient(90deg,rgba(11,20,48,0.9)_0%,rgba(11,20,48,0.85)_42%,rgba(11,20,48,0)_60%)] dark:lg:block dark:xl:hidden" />
 
             <div className="relative min-w-0 px-5 py-6 sm:px-10 sm:py-10 lg:max-w-[620px]">
               <div>
-              <p className="text-[14px] font-medium text-slate-700 dark:text-[#DAE2F8]">
+              <p className="text-[14px] font-medium text-slate-700 xl:text-[15px] dark:text-[#DAE2F8]">
                 {heroGreetingName ? t(heroGreetingKeys.withName, { name: heroGreetingName }) : t(heroGreetingKeys.generic)}
               </p>
-              <h1 id="pre-dashboard-title" className="mt-2 max-w-[560px] text-[28px] font-bold leading-tight text-[#0B1533] dark:text-white">
+              <h1 id="pre-dashboard-title" className="mt-2 max-w-[560px] text-[28px] font-bold leading-tight text-[#0B1533] xl:max-w-none xl:text-[32px] dark:text-white">
                 {t('pre_dashboard.title')}
                 {' '}
                 <span className="text-primary dark:text-[#65BCF9]">{t('pre_dashboard.title_accent')}</span>
@@ -438,10 +440,10 @@ export function PreEnrollmentDashboard() {
                 {['light', 'dark'].map((theme, i) => (
                   <img
                     key={theme}
-                    src="/media/banner-beach.webp"
+                    src={i === 0 ? '/media/banner-beach-day.webp' : '/media/banner-beach-dark.webp'}
                     alt=""
                     draggable={false}
-                    className={`aspect-[937/577] w-full select-none object-cover object-right [mask-image:linear-gradient(to_bottom,transparent_0%,#000_30%,#000_80%,transparent_100%)] sm:aspect-[11/5] ${i === 0 ? 'block dark:hidden' : 'hidden [filter:brightness(0.62)_saturate(1.7)_contrast(1.15)] dark:block'}`}
+                    className={`aspect-[937/577] w-full select-none object-cover object-right [mask-image:linear-gradient(to_bottom,transparent_0%,#000_30%,#000_80%,transparent_100%)] sm:aspect-[11/5] ${i === 0 ? 'block dark:hidden' : 'hidden dark:block'}`}
                   />
                 ))}
               </div>
@@ -451,15 +453,15 @@ export function PreEnrollmentDashboard() {
                 <button
                   type="button"
                   onClick={() => navigate('/enrollment/quick')}
-                  className={`group inline-flex items-center justify-between gap-3 rounded-full bg-primary text-left text-white dark:[background-color:var(--color-primary-hover)] sm:gap-5 sm:whitespace-nowrap shadow-[0_6px_14px_-8px_rgba(37,99,235,0.5)] transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${bannerFocus} min-h-14 py-2 pl-5 pr-2 sm:pl-6`}
+                  className={`group inline-flex items-center justify-between gap-3 rounded-full bg-primary text-left text-white dark:[background-color:var(--color-primary-hover)] sm:gap-5 sm:whitespace-nowrap shadow-[0_6px_14px_-8px_rgba(37,99,235,0.5)] transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 ${bannerFocus} min-h-14 py-2 pl-5 pr-2 sm:pl-6 xl:min-h-[58px]`}
                 >
                   <span className="inline-flex min-w-0 items-center gap-2.5">
                     <AppIcon icon={Zap} />
                     <span>
-                      <span className="block text-sm font-semibold leading-tight">
+                      <span className="block text-sm font-semibold leading-tight xl:text-[15px]">
                         {persona?.status === 'not_eligible' ? t('demo.cta_advance') : persona?.status === 'opted_out' ? t('demo.cta_reenroll') : t('hero.one_click')}
                       </span>
-                      <span className="mt-0.5 block text-[12px] font-normal leading-tight text-white/90">
+                      <span className="mt-0.5 block text-[12px] font-normal leading-tight text-white/90 xl:text-[13px]">
                         {persona?.status === 'not_eligible' ? t('demo.cta_advance_time', { date: personaDates(persona, i18n.language).eligible }) : t('hero.one_click_time')}
                       </span>
                     </span>
@@ -469,13 +471,13 @@ export function PreEnrollmentDashboard() {
                   </span>
                 </button>
                 {/* Tertiary: guided enrollment, step by step */}
-                <button type="button" onClick={() => setIsModalOpen(true)} className={`${TERTIARY} gap-1.5 self-start whitespace-nowrap sm:self-center ${bannerFocus}`}>
+                <button type="button" onClick={() => setIsModalOpen(true)} className={`${TERTIARY} gap-1.5 self-start whitespace-nowrap sm:self-center xl:text-[16px] ${bannerFocus}`}>
                   <AppIcon icon={SlidersHorizontal} />
                   {t('hero.start_enrollment')}
                 </button>
               </div>
               {/* Tertiary: a plain link on its own line that plays a short video about the plan */}
-              <button type="button" onClick={() => setVideoOpen(true)} className={`group ${TERTIARY} mt-1 gap-1.5 whitespace-nowrap sm:mt-3 ${bannerFocus}`}>
+              <button type="button" onClick={() => setVideoOpen(true)} className={`group ${TERTIARY} mt-1 gap-1.5 whitespace-nowrap sm:mt-3 xl:text-[16px] ${bannerFocus}`}>
                 <AppIcon icon={PlayCircle} />
                 {t('hero.learn_enrollment')}
               </button>
