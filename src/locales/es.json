@@ -2995,7 +2995,6 @@
     "qa_loan_none": "Sin préstamo nuevo por ahora",
     "qa_withdraw_sub": "Disponible: {{amount}}",
     "readiness_annuity": "Ver Opciones de Anualidades",
-    "readiness_annuity_label": "Ver opciones de anualidades (se abre en una pestaña nueva)",
     "rollover_cta": "Iniciar transferencia",
     "rollover_later": "Ahora no",
     "match_tip_title": "Consejo",
@@ -5364,5 +5363,47 @@
       "approved": "El servicio de decisiones aprueba",
       "approved_desc": "El servicio de decisiones ficticio devuelve una aprobación después del envío."
     }
+  },
+  "annuity": {
+    "back": "Volver al Panel",
+    "title": "Opciones de Anualidades",
+    "subtitle": "Lo que ofrece tu plan para convertir tus ahorros en ingresos regulares.",
+    "overview_title": "Resumen",
+    "plan_label": "Tu Plan",
+    "explain": "Una anualidad de ingresos puede convertir parte de tu cuenta de jubilación en pagos regulares.",
+    "explain_more": "Esta página describe las opciones de anualidades de tu plan. Es independiente de tu estimación de Preparación para la Jubilación.",
+    "options_title": "Opciones Disponibles",
+    "options_sub_one": "Tu plan ofrece {{count}} opción de anualidad.",
+    "options_sub_other": "Tu plan ofrece {{count}} opciones de anualidad. Aparecen en el orden que indica tu plan, sin clasificar.",
+    "q_who": "Quién Recibe los Pagos",
+    "q_how_long": "Cuánto Duran los Pagos",
+    "q_access": "¿Puedes Seguir Usando el Dinero con el que la Compras?",
+    "option": {
+      "single_life": {
+        "name": "Anualidad de Vida Individual",
+        "who": "Tú.",
+        "how_long": "Durante el resto de tu vida. Los pagos terminan cuando fallezcas.",
+        "access": "No. El dinero con el que la compras no se puede retirar después."
+      },
+      "joint_survivor": {
+        "name": "Anualidad Conjunta y de Sobreviviente",
+        "who": "Tú y, después de tu fallecimiento, tu cónyuge u otra persona que designes.",
+        "how_long": "Mientras cualquiera de los dos viva.",
+        "access": "No. El dinero con el que la compras no se puede retirar después."
+      }
+    },
+    "none": "Tu plan no ofrece anualidades.",
+    "next_title": "Siguiente Paso",
+    "eligible": "Tu plan confirma que puedes comprar una anualidad.",
+    "eligible_quote": "Una cotización de Retirement Edge, el proveedor de anualidades de tu plan, muestra el pago mensual, cuándo empezarían los pagos, el monto usado para comprar la anualidad y cualquier comisión.",
+    "get_quote": "Obtener una Cotización",
+    "get_quote_label": "Obtener una cotización de Retirement Edge (se abre en una pestaña nueva)",
+    "no_quote": "Las cotizaciones no están disponibles en línea ahora. Comunícate con el soporte del plan para pedir una.",
+    "not_yet": "Todavía no puedes comprar una anualidad a través de tu plan.",
+    "reason": {
+      "age_or_separation": "Tu plan te permite comprar una anualidad cuando cumplas 59½ años o ya no trabajes para {{employer}}."
+    },
+    "unverified": "Ahora no pudimos confirmar si puedes comprar una anualidad a través de tu plan.",
+    "contact": "Contactar al Soporte del Plan"
   }
 }

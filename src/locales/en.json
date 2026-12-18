@@ -2974,7 +2974,6 @@
     "qa_loan_none": "No new loan right now",
     "qa_withdraw_sub": "Available: {{amount}}",
     "readiness_annuity": "View Annuity Options",
-    "readiness_annuity_label": "View annuity options (opens in a new tab)",
     "rollover_cta": "Start Rollover",
     "rollover_later": "Not Now",
     "match_tip_title": "Pro Tip",
@@ -5343,5 +5342,47 @@
       "approved": "Decision Service Approves",
       "approved_desc": "The fictional decision service returns an approval after submission."
     }
+  },
+  "annuity": {
+    "back": "Back to Dashboard",
+    "title": "Annuity Options",
+    "subtitle": "What your plan offers for turning savings into regular income.",
+    "overview_title": "Overview",
+    "plan_label": "Your Plan",
+    "explain": "An income annuity can turn part of your retirement account into regular payments.",
+    "explain_more": "This page describes the annuity options in your plan. It is separate from your Retirement Readiness estimate.",
+    "options_title": "Available Options",
+    "options_sub_one": "Your plan offers {{count}} annuity option.",
+    "options_sub_other": "Your plan offers {{count}} annuity options. They are listed in the order your plan provides, not ranked.",
+    "q_who": "Who Receives Payments",
+    "q_how_long": "How Long Payments Last",
+    "q_access": "Can You Still Access the Money Used to Buy It?",
+    "option": {
+      "single_life": {
+        "name": "Single Life Annuity",
+        "who": "You.",
+        "how_long": "For the rest of your life. Payments stop when you die.",
+        "access": "No. The money used to buy it can't be withdrawn later."
+      },
+      "joint_survivor": {
+        "name": "Joint and Survivor Annuity",
+        "who": "You, and after your death, the spouse or other person you name.",
+        "how_long": "For as long as either of you is alive.",
+        "access": "No. The money used to buy it can't be withdrawn later."
+      }
+    },
+    "none": "Your plan doesn't offer an annuity.",
+    "next_title": "Next Step",
+    "eligible": "Your plan confirms you can buy an annuity.",
+    "eligible_quote": "A quote from Retirement Edge, your plan's annuity provider, shows the monthly payment, when payments would start, the amount used to buy the annuity and any fees.",
+    "get_quote": "Get a Quote",
+    "get_quote_label": "Get a quote from Retirement Edge (opens in a new tab)",
+    "no_quote": "Quotes aren't available online right now. Contact plan support for one.",
+    "not_yet": "You can't buy an annuity through your plan yet.",
+    "reason": {
+      "age_or_separation": "Your plan lets you buy an annuity once you reach age 59½ or no longer work for {{employer}}."
+    },
+    "unverified": "We couldn't confirm whether you can buy an annuity through your plan right now.",
+    "contact": "Contact Plan Support"
   }
 }

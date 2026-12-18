@@ -32,7 +32,6 @@ import {
   ShieldCheck,
   Calculator,
   Lightbulb,
-  ExternalLink,
   HandCoins,
   Banknote,
 } from 'lucide-react'
@@ -739,19 +738,16 @@ export default function PostEnrollmentDashboard() {
                 <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
               </Link>
 
-              {/* The plan's annuity options, a quiet link under the card's button: only when the plan confirms it offers
-                  one and has a destination; otherwise nothing at all, not an empty row */}
+              {/* The plan's annuity options, a quiet link under the card's button to the Annuity Options page: only when
+                  the plan confirms it offers one; otherwise nothing at all, not an empty row */}
               {annuityUrl && (
-                <a
-                  href={annuityUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t('postDashboard.readiness_annuity_label')}
-                  className={`mx-auto mt-3 gap-1 rounded text-[13px] ${TEXT_LINK} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+                <Link
+                  to={annuityUrl}
+                  className={`group mx-auto mt-3 gap-1 rounded text-[13px] ${TEXT_LINK} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
                 >
                   {t('postDashboard.readiness_annuity')}
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                </a>
+                  <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+                </Link>
               )}
             </SpecCard>
           </div>
